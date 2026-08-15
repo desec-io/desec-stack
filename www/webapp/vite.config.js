@@ -41,6 +41,12 @@ export default defineConfig({
     },
     server: {
         port: 8080,
+        // The webapp talks to the API at a relative URL. To run the dev server
+        // without the stack, set API_PROXY to the origin of an API; requests
+        // to /api are then forwarded there. See README.md.
+        proxy: process.env.API_PROXY ? {
+            '/api': {target: process.env.API_PROXY, changeOrigin: true},
+        } : undefined,
     },
     resolve: {
         alias: [{
