@@ -147,7 +147,7 @@
                                 :label="c.textCreate || c.text"
                                 :error-messages="c.createErrors"
                                 :required="c.required || false"
-                                :disabled="createInhibited || createDialogSuccess"
+                                :disabled="createInhibited || createDialogSuccess || !!c.createDisabled?.(createDialogItem)"
                                 :hint="c.hint"
                                 autofocus
                                 @update:modelValue="clearErrors(c)"
@@ -171,7 +171,7 @@
                                         :label="c.textCreate || c.text"
                                         :error-messages="c.createErrors"
                                         :required="c.required || false"
-                                        :disabled="createInhibited || createDialogSuccess"
+                                        :disabled="createInhibited || createDialogSuccess || !!c.createDisabled?.(createDialogItem)"
                                         autofocus
                                         @update:modelValue="clearErrors(c)"
                                 />
@@ -808,13 +808,15 @@ export default {
         this.createDialogWorking = true;
         this.createDialogError = false;
         this.createDialogSuccess = false;
-        this.precreate();
+        // precreate may return the data to send, leaving the form as entered
+        // in case creation fails
+        const data = this.precreate() ?? this.createDialogItem;
         const url = this.resourcePath(
                 this.resourcePath(this.paths.create, this.$route.params, '::'),
                 this.createDialogItem,
                 ':',
         );
-        const r = await withWorking(this.error, () => HTTP.post(url, self.createDialogItem))
+        const r = await withWorking(this.error, () => HTTP.post(url, data))
         if (r) {
           if (r.status == 201) {
             this.createDialogItem = r.data;

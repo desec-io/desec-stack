@@ -7,6 +7,9 @@ import RecordList from "@/components/Field/RecordList.vue";
 import GenericSwitchbox from "@/components/Field/GenericSwitchbox.vue";
 import TimeAgo from "@/components/Field/TimeAgo.vue";
 
+const PERMISSIONS = ['perm_create_domain', 'perm_delete_domain', 'perm_manage_tokens'];
+const isReadOnly = item => !!item.read_only;
+
 export default {
   name: 'CrudListToken',
   extends: CrudList,
@@ -47,6 +50,17 @@ export default {
                     : {}
             ),
           },
+          read_only: {
+            name: 'item.read_only',
+            text: 'Read-only',
+            textCreate: 'Read-only (cannot modify DNS records or domains)',
+            value: 'read_only',
+            readonly: true,
+            writeOnCreate: true,
+            hideFromTable: true,
+            datatype: GenericSwitchbox.name,
+            searchable: false,
+          },
           perm_create_domain: {
             name: 'item.perm_create_domain',
             text: 'Can create domains',
@@ -55,6 +69,7 @@ export default {
             value: 'perm_create_domain',
             readonly: false,
             writeOnCreate: true,
+            createDisabled: isReadOnly,
             datatype: GenericSwitchbox.name,
             searchable: false,
           },
@@ -66,6 +81,7 @@ export default {
             value: 'perm_delete_domain',
             readonly: false,
             writeOnCreate: true,
+            createDisabled: isReadOnly,
             datatype: GenericSwitchbox.name,
             searchable: false,
           },
@@ -77,6 +93,7 @@ export default {
             value: 'perm_manage_tokens',
             readonly: false,
             writeOnCreate: true,
+            createDisabled: isReadOnly,
             datatype: GenericSwitchbox.name,
             searchable: false,
             advanced: true,
@@ -171,23 +188,38 @@ export default {
           update: 'auth/tokens/:{id}/',
         },
         itemDefaults: () => ({
-          name: '', allowed_subnets: [''], 'perm_manage_tokens': false,
+          name: '', allowed_subnets: [''], 'perm_manage_tokens': false, read_only: false,
         }),
         itemIsReadOnly: (item, action=null) => (
             item.id == useUserStore().token.id || (item.mfa !== null && action !== "delete")
         ),
         postcreate: () => false,  // do not close dialog
         precreate() {
-          this.createDialogItem.allowed_subnets = this.createDialogItem.allowed_subnets.filter(subnet => subnet.length);
-          if (this.createDialogItem.allowed_subnets.length == 0) {
-            delete this.createDialogItem.allowed_subnets;
+          const {read_only, ...data} = this.createDialogItem;
+          data.allowed_subnets = (data.allowed_subnets || []).filter(subnet => subnet.length);
+          if (data.allowed_subnets.length == 0) {
+            delete data.allowed_subnets;
           }
+          // A restrictive default policy, created along with the token when
+          // auto_policy is set, keeps the token from writing any RRset.
+          if (read_only) {
+            data.auto_policy = true;
+            PERMISSIONS.forEach(perm => data[perm] = false);
+          }
+          return data;
         },
         preupdate(item) {
           item.max_age = item.max_age || null;
           item.max_unused_period = item.max_unused_period || null;
         },
     }
+  },
+  watch: {
+    'createDialogItem.read_only'(readOnly) {
+      if (readOnly) {
+        PERMISSIONS.forEach(perm => this.createDialogItem[perm] = false);
+      }
+    },
   },
 };
 </script>
