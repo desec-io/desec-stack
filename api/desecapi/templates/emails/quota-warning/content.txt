@@ -1,0 +1,27 @@
+{% extends "emails/content.txt" %}
+{% block content %}Hi,
+
+Your deSEC account has just used {{ percent }}% of its daily API request
+quota ({{ num_requests }} of {{ max_requests }} requests within the last
+24 hours).
+
+Once the quota is fully used, DNS management through the API is paused
+until individual requests age out of the 24-hour window. Common causes
+include a script that does not handle rate limits correctly and keeps
+retrying (ignoring 429 responses and the Retry-After header), or a higher
+than expected update frequency.
+
+If one of your clients is misbehaving, you can identify the token it uses
+below, and revoke it under "Tokens" in the web interface at
+
+https://desec.io/
+
+Note that logging into the web interface, and managing your account and
+tokens there, always remains possible.
+
+Most recently used tokens in your account:
+{% for token in tokens %}  - {{ token.name|default:"unnamed" }} (ID {{ token.id }}), last used {{ token.last_used }}
+{% endfor %}
+Best,
+The deSEC Team
+{% endblock %}

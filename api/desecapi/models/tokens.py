@@ -69,6 +69,11 @@ class Token(ExportModelOperationsMixin("Token"), rest_framework.authtoken.models
     max_unused_period = models.DurationField(
         null=True, default=None, validators=_validators
     )
+    # Per-token daily request budget (requests per day). Null means that the
+    # default (settings.THROTTLE_DAILY_RATE_TOKEN_DEFAULT) applies. Can be
+    # configured by the account owner, but never beyond the account-wide
+    # budget (enforced in TokenSerializer.validate_throttle_daily_rate).
+    throttle_daily_rate = models.PositiveIntegerField(null=True, blank=True)
     domain_policies = models.ManyToManyField("Domain", through="TokenDomainPolicy")
     auto_policy = models.BooleanField(default=False)
 
