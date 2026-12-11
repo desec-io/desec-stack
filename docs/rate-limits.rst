@@ -66,8 +66,45 @@ the API.  When several rates are given, all are enforced at the same time.
 |                                         |          |                                                                                           |
 |                                         | 100/day  |                                                                                           |
 +-----------------------------------------+----------+-------------------------------------------------------------------------------------------+
+| ``token``                               | 500/day  | Any activity through a single API token.  Containment limit so that a runaway             |
+|                                         |          | client cannot exhaust the account-wide limit; configurable per token                      |
+|                                         |          | (see :ref:`manage-tokens`)                                                                |
++-----------------------------------------+----------+-------------------------------------------------------------------------------------------+
 | ``user``                                | 2000/day | Any activity of a) authenticated users, b) unauthenticated users (by IP)                  |
 +-----------------------------------------+----------+-------------------------------------------------------------------------------------------+
+
+Per-Token Containment and Account Recovery
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``user`` limit is account-wide: it applies across all API tokens of an
+account. On top of it, the ``token`` limit applies to each API token
+individually. A malfunctioning client (e.g., one that ignores ``429``
+responses and their ``Retry-After`` instructions) can therefore only
+exhaust the budget of the token it uses, without preventing management of
+the account through other tokens or the web interface. The per-token limit
+can be configured individually for each token (see :ref:`manage-tokens`),
+but never beyond the account-wide limit; creating additional tokens cannot
+be used to bypass it. Requests made through management tokens (tokens with
+``perm_manage_tokens``, e.g. the web interface session) draw from a separate
+budget with the same rate, so that accounts which use management tokens can
+issue up to twice the account-wide rate in total; this is a deliberate
+trade-off in favor of account recoverability (see below).
+
+If the account-wide quota is exhausted, DNS management through the API is
+paused until individual requests age out of the 24-hour window. However, the
+following remain available at all times:
+
+* Login and account management, including listing and revocation of API
+  tokens (for authenticated requests, these operations are subject to the
+  ``account_management_*`` limits only; unauthenticated requests also count
+  towards the per-IP ``user`` limit),
+* DNS management through the web interface: its session tokens draw from a
+  separate budget that other API tokens cannot exhaust.
+
+When approximately 70% and 90% of the account-wide quota have been used,
+deSEC sends a warning email to the account owner (once per threshold and
+24-hour window), so that runaway clients can be identified and stopped
+before the account becomes unmanageable.
 
 Throttling of Other Requests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

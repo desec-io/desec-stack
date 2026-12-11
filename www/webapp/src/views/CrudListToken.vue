@@ -122,6 +122,22 @@ export default {
             fieldProps: () => ({ hint: 'Format: [DD] [[HH:]MM:]ss, e.g. 7 00:00:00' }),
             advanced: true,
           },
+          throttle_daily_rate: {
+            name: 'item.throttle_daily_rate',
+            text: 'Daily request limit',
+            textCreate: 'Daily request limit',
+            align: 'left',
+            sortable: true,
+            value: 'throttle_daily_rate',
+            readonly: false,
+            writeOnCreate: true,
+            datatype: GenericText.name,
+            searchable: false,
+            fieldProps: () => ({
+              hint: 'Number of API requests per day allowed for this token, e.g. 500. Leave empty for the default limit. Cannot exceed the account-wide daily limit.',
+            }),
+            advanced: true,
+          },
           is_valid: {
             name: 'item.is_valid',
             text: 'Valid',
@@ -182,10 +198,14 @@ export default {
           if (this.createDialogItem.allowed_subnets.length == 0) {
             delete this.createDialogItem.allowed_subnets;
           }
+          if (!this.createDialogItem.throttle_daily_rate) {
+            delete this.createDialogItem.throttle_daily_rate; // API rejects empty strings; omit to use the default
+          }
         },
         preupdate(item) {
           item.max_age = item.max_age || null;
           item.max_unused_period = item.max_unused_period || null;
+          item.throttle_daily_rate = item.throttle_daily_rate || null;
         },
     }
   },
