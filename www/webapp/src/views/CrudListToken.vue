@@ -6,6 +6,7 @@ import GenericCheckbox from "@/components/Field/GenericCheckbox.vue";
 import RecordList from "@/components/Field/RecordList.vue";
 import GenericSwitchbox from "@/components/Field/GenericSwitchbox.vue";
 import TimeAgo from "@/components/Field/TimeAgo.vue";
+import {mdiShieldKey} from "@mdi/js";
 
 export default {
   name: 'CrudListToken',
@@ -21,7 +22,7 @@ export default {
           destroy: 'Delete Token',
         },
         texts: {
-          banner: () => ('<strong>New feature:</strong> You can now configure your tokens for finer access control. Check out the advanced settings switch above!'),
+          banner: () => ('<strong>New feature:</strong> You can now restrict the record sets each token may write! Use the shield icon next to a token to manage its policies.'),
           create: () => ('<p>You can create a new API token here. The token is displayed after submitting this form.</p>'),
           createBottom: () => ('<p><strong>Warning:</strong> Be sure to protect your token secrets appropriately! Knowledge of an API token allows performing actions on your behalf.</p>'),
           createSuccess: (item) => `Your new token's secret value is: <code>${item.token}</code><br />It is only displayed once.`,
@@ -174,7 +175,8 @@ export default {
           name: '', allowed_subnets: [''], 'perm_manage_tokens': false,
         }),
         itemIsReadOnly: (item, action=null) => (
-            item.id == useUserStore().token.id || (item.mfa !== null && action !== "delete")
+            item.id == useUserStore().token.id
+            || (item.mfa !== null && action !== "delete" && action !== "policies")
         ),
         postcreate: () => false,  // do not close dialog
         precreate() {
@@ -188,6 +190,17 @@ export default {
           item.max_unused_period = item.max_unused_period || null;
         },
     }
+  },
+  computed: {
+    actions() {
+      return {
+        'policies': {
+          go: t => this.$router.push({name: 'tokenPolicies', params: {token_id: t.id}}),
+          icon: mdiShieldKey,
+          tooltip: 'Manage policies',
+        },
+      };
+    },
   },
 };
 </script>

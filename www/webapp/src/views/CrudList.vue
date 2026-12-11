@@ -147,7 +147,7 @@
                                 :label="c.textCreate || c.text"
                                 :error-messages="c.createErrors"
                                 :required="c.required || false"
-                                :disabled="createInhibited || createDialogSuccess"
+                                :disabled="createInhibited || createDialogSuccess || c.disabled?.(createDialogItem)"
                                 :hint="c.hint"
                                 autofocus
                                 @update:modelValue="clearErrors(c)"
@@ -171,7 +171,7 @@
                                         :label="c.textCreate || c.text"
                                         :error-messages="c.createErrors"
                                         :required="c.required || false"
-                                        :disabled="createInhibited || createDialogSuccess"
+                                        :disabled="createInhibited || createDialogSuccess || c.disabled?.(createDialogItem)"
                                         autofocus
                                         @update:modelValue="clearErrors(c)"
                                 />
@@ -228,7 +228,7 @@
                 :is="column.datatype"
                 :key="id"
                 :readonly="column.readonly || itemIsReadOnly(rawItem(itemFieldProps.item))"
-                :disabled="user.working"
+                :disabled="user.working || column.disabled?.(rawItem(itemFieldProps.item))"
                 :model-value="rawItem(itemFieldProps.item)[column.value]"
                 v-bind="column.fieldProps ? column.fieldProps(rawItem(itemFieldProps.item)) : {}"
                 @update:modelValue="value => updateItemValue(rawItem(itemFieldProps.item), column.value, value)"
@@ -266,7 +266,8 @@
               <div v-if="!pagination_required">
                 <div class="py-4 text-center">
                   <h2 class="text-title-large">Feels so empty here!</h2>
-                  <p>No entries yet.</p>
+                  <p v-if="emptyText" v-html="emptyText"></p>
+                  <p v-else>No entries yet.</p>
                 </div>
               </div>
               <v-alert
@@ -555,6 +556,12 @@ export default {
         return this.texts.banner();
       }
       return this.texts?.banner || '';
+    },
+    emptyText() {
+      if (typeof this.texts?.empty === 'function') {
+        return this.texts.empty();
+      }
+      return this.texts?.empty || '';
     },
     createText() {
       if (typeof this.texts?.create !== 'function') {

@@ -402,6 +402,10 @@ policy before any more specific policies can be created on a given token.
 A domain-wide permissive policy can be configured automatically during domain
 creation by setting the token's ``auto_policy`` flag.
 
+Policies can be managed through the API (see `Token Policy Management`_), or
+in the web interface: in the token management section, the shield icon next to
+a token leads to its policies.
+
 Tokens with at least one policy are considered *restricted*, with their DNS
 record management capabilities limited as per policy configuration.
 Whether :ref:`domain-management` is allowed depends on the
