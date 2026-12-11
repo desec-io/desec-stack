@@ -335,7 +335,8 @@ const sections = [
             writing TXT records at <code>_acme-challenge.host</code>.
           </p>
           <p>
-            Policies are managed via the API, see
+            Policies can be managed in the <a href="/tokens/">token management section</a> of the web interface
+            (shield icon next to a token), or via the API, see
             <a href="${docs}auth/tokens.html#token-scoping-policies">Token Scoping: Policies</a>.
           </p>`,
       },

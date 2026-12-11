@@ -41,6 +41,13 @@ export default defineConfig({
     },
     server: {
         port: 8080,
+        // When developing against a locally running API (e.g. `manage.py runserver`),
+        // set API_PROXY to its origin (e.g. http://localhost:8000). The dev server
+        // then forwards API requests there, so the web interface works standalone.
+        proxy: process.env.API_PROXY ? {
+            '/api': {target: process.env.API_PROXY, changeOrigin: true},
+        } : undefined,
+        allowedHosts: process.env.API_PROXY ? true : undefined,
     },
     resolve: {
         alias: [{
