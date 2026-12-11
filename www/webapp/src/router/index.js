@@ -149,6 +149,12 @@ const routes = [
     meta: {guest: false},
   },
   {
+    path: '/tokens/:token_id/policies',
+    name: 'tokenPolicies',
+    component: lazy(() => import('@/views/CrudListTokenPolicy.vue')),
+    meta: {guest: false},
+  },
+  {
     path: '/domains',
     name: 'domains',
     component: lazy(() => import('@/views/CrudListDomain.vue')),

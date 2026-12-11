@@ -147,7 +147,7 @@
                                 :label="c.textCreate || c.text"
                                 :error-messages="c.createErrors"
                                 :required="c.required || false"
-                                :disabled="createInhibited || createDialogSuccess"
+                                :disabled="createInhibited || createDialogSuccess || c.disabled?.(createDialogItem)"
                                 :hint="c.hint"
                                 autofocus
                                 @update:modelValue="clearErrors(c)"
@@ -171,7 +171,7 @@
                                         :label="c.textCreate || c.text"
                                         :error-messages="c.createErrors"
                                         :required="c.required || false"
-                                        :disabled="createInhibited || createDialogSuccess"
+                                        :disabled="createInhibited || createDialogSuccess || c.disabled?.(createDialogItem)"
                                         autofocus
                                         @update:modelValue="clearErrors(c)"
                                 />
@@ -228,7 +228,7 @@
                 :is="column.datatype"
                 :key="id"
                 :readonly="column.readonly || itemIsReadOnly(rawItem(itemFieldProps.item))"
-                :disabled="user.working"
+                :disabled="user.working || column.disabled?.(rawItem(itemFieldProps.item))"
                 :model-value="rawItem(itemFieldProps.item)[column.value]"
                 v-bind="column.fieldProps ? column.fieldProps(rawItem(itemFieldProps.item)) : {}"
                 @update:modelValue="value => updateItemValue(rawItem(itemFieldProps.item), column.value, value)"
@@ -266,7 +266,7 @@
               <div v-if="!pagination_required">
                 <div class="py-4 text-center">
                   <h2 class="text-title-large">Feels so empty here!</h2>
-                  <p>No entries yet.</p>
+                  <p v-html="emptyText"></p>
                 </div>
               </div>
               <v-alert
@@ -345,6 +345,7 @@
                     class="grow"
                     variant="flat"
                     type="submit"
+                    :disabled="destroyInhibited(destroyDialogItem)"
                     :loading="destroyDialogWorking"
                   >
                     Delete
@@ -471,6 +472,7 @@ export default {
     rowsClickable: false,
     // callbacks
     itemIsReadOnly: () => false,
+    destroyInhibited: () => false,  // (item) => true keeps the item from being deleted; say why in texts.destroyWarning
     pagination_required: false,
     postcreate: this.close,
     precreate: () => undefined,
@@ -555,6 +557,12 @@ export default {
         return this.texts.banner();
       }
       return this.texts?.banner || '';
+    },
+    emptyText() {
+      if (typeof this.texts?.empty === 'function') {
+        return this.texts.empty();
+      }
+      return this.texts?.empty || 'No entries yet.';
     },
     createText() {
       if (typeof this.texts?.create !== 'function') {
@@ -743,6 +751,9 @@ export default {
      * @param item
      */
     async destroy(item) {
+      if (this.destroyInhibited(item)) {
+        return;
+      }
       this.destroyDialogWorking = true;
       this.destroyDialogError = null;
       const url = this.resourcePath(

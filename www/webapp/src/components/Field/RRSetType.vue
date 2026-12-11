@@ -3,7 +3,7 @@
     :label="label"
     :disabled="disabled || readonly"
     :error-messages="errorMessages"
-    hint="You can also enter other types. For a full list, check the documentation."
+    :hint="hint"
     :persistent-hint="!readonly"
     :model-value="inputValue"
     :items="types"
@@ -25,6 +25,10 @@ export default {
     errorMessages: {
       type: [String, Array],
       default: () => [],
+    },
+    hint: {
+      type: String,
+      default: 'You can also enter other types. For a full list, check the documentation.',
     },
     label: {
       type: String,

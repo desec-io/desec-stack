@@ -329,13 +329,14 @@ const sections = [
         q: 'Can I give a host, customer, or team a token that can change only its own records?',
         a: `
           <p>
-            Yes, with token policies. They restrict a token to certain domains, subnames, and record types, so one
+            Yes, with token scoping policies. They restrict a token to certain domains, subnames, and record types, so one
             domain can serve many hosts, customers, or teams, each with their own token. There is no need to create a
             separate domain for each of them. For example, a token for a host's certificates can be restricted to
             writing TXT records at <code>_acme-challenge.host</code>.
           </p>
           <p>
-            Policies are managed via the API, see
+            Policies can be managed in the <a href="/tokens/">token management section</a> of the web interface
+            (shield icon next to a token), or via the API, see
             <a href="${docs}auth/tokens.html#token-scoping-policies">Token Scoping: Policies</a>.
           </p>`,
       },
