@@ -101,6 +101,8 @@ jobs:
       uses: actions/checkout@v7
     - name: Build images
       uses: ./.github/workflows/build
+      with:
+        images: www api dbapi nslord nsmaster dblord dbmaster gatekeeper
     - name: Run e2e2 Tests
       run: docker compose -f docker-compose.yml -f docker-compose.test-e2e2.yml run -T test-e2e2 sh -c "./apiwait 300 && python3 -m pytest -vv --exitfirst --skip-performance-tests ."
     - name: e2e2 Tests Logs and Cleanup
