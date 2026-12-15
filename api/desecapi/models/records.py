@@ -35,7 +35,7 @@ from .base import validate_lower, validate_upper
 # known, but unsupported types
 RR_SET_TYPES_UNSUPPORTED = {
     "ALIAS",  # Requires signing at the frontend, hence unsupported in desec-stack
-    "IPSECKEY",  # broken in pdns, https://github.com/PowerDNS/pdns/issues/10589 TODO enable with pdns auth >= 4.7.0
+    "IPSECKEY",  # pdns rejects records without gateway, https://github.com/PowerDNS/pdns/issues/10589 TODO enable when fixed
     "KEY",  # Application use restricted by RFC 3445, DNSSEC use replaced by DNSKEY and handled automatically
     "WKS",  # General usage not recommended, "SHOULD NOT" be used in SMTP (RFC 1123)
 }
@@ -260,9 +260,9 @@ class RR(ExportModelOperationsMixin("RR"), models.Model):
 
     _type_map = {
         dns.rdatatype.AAAA: AAAA,  # TODO remove when https://github.com/PowerDNS/pdns/issues/8182 is fixed
-        dns.rdatatype.CERT: CERT,  # do DNS name validation the same way as pdns
+        dns.rdatatype.CERT: CERT,  # pdns expects certificate type and algorithm as numbers
         dns.rdatatype.CNAME: CNAME,  # do DNS name validation the same way as pdns
-        dns.rdatatype.LOC: LOC,  # do DNS name validation the same way as pdns
+        dns.rdatatype.LOC: LOC,  # pdns expects the size and precision fields to be present
         dns.rdatatype.MX: MX,  # do DNS name validation the same way as pdns
         dns.rdatatype.NS: NS,  # do DNS name validation the same way as pdns
         dns.rdatatype.SRV: SRV,  # do DNS name validation the same way as pdns
