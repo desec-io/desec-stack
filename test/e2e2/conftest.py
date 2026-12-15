@@ -1,9 +1,11 @@
+import functools
 import glob
 import json
 import os
 import random
 import re
 import string
+import tempfile
 import time
 import warnings
 from datetime import datetime
@@ -59,6 +61,21 @@ dns.rdtypes.svcbbase.MandatoryParam.to_text = _strip_quotes_decorator(dns.rdtype
 dns.rdtypes.svcbbase.PortParam.to_text = _strip_quotes_decorator(dns.rdtypes.svcbbase.PortParam.to_text)
 
 
+@functools.cache
+def autocert_bundle() -> str | None:
+    """
+    Path of a file with all self-signed certificates of the stack, or None if it has none.
+    """
+    paths = sorted(glob.glob('/autocert/*.cer'))
+    if not paths:
+        return None
+    with tempfile.NamedTemporaryFile(mode='w', prefix='autocert-', suffix='.pem', delete=False) as bundle:
+        for path in paths:
+            with open(path) as f:
+                bundle.write(f.read())
+    return bundle.name
+
+
 def random_mixed_case_string(n):
     k = random.randint(1, n-1)
     s = random.choices(string.ascii_lowercase, k=k) + random.choices(string.ascii_uppercase, k=n-k)
@@ -101,8 +118,9 @@ class DeSECAPIV1Client:
         # (this is usually the case when run inside a docker container)
         # (2) against the default certificate store, if /autocert is not available
         # (this is usually the case when run outside a docker container)
-        self.verify = True
-        self.verify_alt = glob.glob('/autocert/*.cer')
+        bundle = autocert_bundle()
+        self.verify = bundle or True
+        self.verify_alt = [True] if bundle else []
 
     @staticmethod
     def _filter_response_output(output: dict) -> dict:
