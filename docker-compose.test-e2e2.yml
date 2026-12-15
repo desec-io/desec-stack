@@ -12,22 +12,10 @@ services:
   api:
     environment:
     - DESECSTACK_E2E_TEST=TRUE # increase abuse limits and such
-    # faketime setup
-    - LD_PRELOAD=/lib/libfaketime.so
-    - FAKETIME_TIMESTAMP_FILE=/etc/faketime/faketime.rc
-    - FAKETIME_NO_CACHE=1
-    volumes:
-    - faketime:/etc/faketime/:ro
 
   celery-email:
     environment:
     - DESECSTACK_E2E_TEST=TRUE # increase abuse limits and such
-    # faketime setup
-    - LD_PRELOAD=/lib/libfaketime.so
-    - FAKETIME_TIMESTAMP_FILE=/etc/faketime/faketime.rc
-    - FAKETIME_NO_CACHE=1
-    volumes:
-    - faketime:/etc/faketime/:ro
 
   nslord:
     networks:

@@ -1,8 +1,5 @@
 FROM python:3.14-alpine
 
-COPY --from=trajano/alpine-libfaketime /faketime.so /lib/libfaketime.so
-RUN mkdir -p /etc/faketime
-
 RUN apk add --no-cache bash dcron postgresql-client
 
 RUN mkdir /usr/src/app
