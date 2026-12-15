@@ -1,6 +1,6 @@
 import pytest
 
-from conftest import DeSECAPIV1Client, assert_all_ns
+from conftest import DeSECAPIV1Client, assert_all_ns, random_label
 
 
 def generate_params(dict_value_lists_by_type: dict) -> list[tuple[str, str]]:
@@ -369,20 +369,39 @@ INVALID_RECORDS = {
 INVALID_RECORDS_PARAMS = [(rr_type, value) for rr_type in INVALID_RECORDS.keys() for value in INVALID_RECORDS[rr_type]]
 
 
+APEX_TYPES = ('CDNSKEY', 'CDS', 'DNSKEY')
+# pdns compresses the domain names in the record contents of these types. In a zone transfer, such a name can take
+# the letter case of another record's name with the same suffix, so these records do not share a zone with others.
+COMPRESSED_NAME_TYPES = ('CNAME', 'MX', 'NS', 'PTR')
+
+
+@pytest.fixture()
+def api_and_subname(request, rr_type: str) -> tuple[DeSECAPIV1Client, str]:
+    """
+    API access and the subname for a record set of the given type. Types managed at the zone apex
+    and types with compressed names get a domain of their own, all others a random subname in the
+    shared domain.
+    """
+    if rr_type in APEX_TYPES:
+        return request.getfixturevalue('api_user_domain'), ''
+    if rr_type in COMPRESSED_NAME_TYPES:
+        return request.getfixturevalue('api_user_domain'), random_label()
+    return request.getfixturevalue('api_user_shared_domain'), random_label()
+
+
 def test_soundness():
     assert INVALID_RECORDS.keys() == VALID_RECORDS_CANONICAL.keys() == VALID_RECORDS_NON_CANONICAL.keys()
 
 
 @pytest.mark.parametrize("rr_type,value", generate_params(VALID_RECORDS_CANONICAL))
-def test_create_valid_canonical(api_user_domain: DeSECAPIV1Client, rr_type: str, value: str):
-    domain_name = api_user_domain.domain
+def test_create_valid_canonical(api_and_subname: tuple[DeSECAPIV1Client, str], rr_type: str, value: str):
+    api, subname = api_and_subname
+    domain_name = api.domain
     expected = set()
-    subname = 'a'
-    if rr_type in ('CDNSKEY', 'CDS', 'DNSKEY'):
-        expected |= api_user_domain.get_key_params(domain_name, rr_type)
-        subname = ''
+    if rr_type in APEX_TYPES:
+        expected |= api.get_key_params(domain_name, rr_type)
     if value is not None:
-        assert api_user_domain.rr_set_create(domain_name, rr_type, [value], subname=subname).status_code == 201
+        assert api.rr_set_create(domain_name, rr_type, [value], subname=subname).status_code == 201
         expected.add(value)
     assert_all_ns(
         assertion=lambda query: {rr.to_text() for rr in query(f'{subname}.{domain_name}'.strip('.'), rr_type)} == expected,
@@ -391,15 +410,14 @@ def test_create_valid_canonical(api_user_domain: DeSECAPIV1Client, rr_type: str,
 
 
 @pytest.mark.parametrize("rr_type,value", generate_params(VALID_RECORDS_NON_CANONICAL))
-def test_create_valid_non_canonical(api_user_domain: DeSECAPIV1Client, rr_type: str, value: str):
-    domain_name = api_user_domain.domain
+def test_create_valid_non_canonical(api_and_subname: tuple[DeSECAPIV1Client, str], rr_type: str, value: str):
+    api, subname = api_and_subname
+    domain_name = api.domain
     expected = set()
-    subname = 'a'
-    if rr_type in ('CDNSKEY', 'CDS', 'DNSKEY'):
-        expected |= api_user_domain.get_key_params(domain_name, rr_type)
-        subname = ''
+    if rr_type in APEX_TYPES:
+        expected |= api.get_key_params(domain_name, rr_type)
     if value is not None:
-        assert api_user_domain.rr_set_create(domain_name, rr_type, [value], subname=subname).status_code == 201
+        assert api.rr_set_create(domain_name, rr_type, [value], subname=subname).status_code == 201
         expected.add(value)
     assert_all_ns(
         assertion=lambda query: len(query(f'{subname}.{domain_name}'.strip('.'), rr_type)) == len(expected),
@@ -408,8 +426,9 @@ def test_create_valid_non_canonical(api_user_domain: DeSECAPIV1Client, rr_type: 
 
 
 @pytest.mark.parametrize("rr_type,value", INVALID_RECORDS_PARAMS)
-def test_create_invalid(api_user_domain: DeSECAPIV1Client, rr_type: str, value: str):
-    assert api_user_domain.rr_set_create(api_user_domain.domain, rr_type, [value]).status_code == 400
+def test_create_invalid(api_user_shared_domain: DeSECAPIV1Client, rr_type: str, value: str):
+    api = api_user_shared_domain
+    assert api.rr_set_create(api.domain, rr_type, [value]).status_code == 400
 
 
 def test_create_long_subname(api_user_domain: DeSECAPIV1Client):

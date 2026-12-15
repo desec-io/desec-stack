@@ -73,8 +73,12 @@ def random_password() -> str:
     return "".join(random.choice(string.ascii_letters) for _ in range(16))
 
 
+def random_label() -> str:
+    return "".join(random.choice(string.ascii_lowercase) for _ in range(16))
+
+
 def random_domainname(suffix='test') -> str:
-    return "".join(random.choice(string.ascii_lowercase) for _ in range(16)) + f'.{suffix}'
+    return f'{random_label()}.{suffix}'
 
 
 class DeSECAPIV1Client:
@@ -366,18 +370,22 @@ def api_anon_v2() -> DeSECAPIV2Client:
     return DeSECAPIV2Client()
 
 
-@pytest.fixture()
-def api_user() -> DeSECAPIV1Client:
-    """
-    Access to the API with a fresh user account (zero domains, one token). Authorization header
-    is preconfigured, email address and password are randomly chosen.
-    """
+def create_api_user() -> DeSECAPIV1Client:
     api = DeSECAPIV1Client()
     email = random_email()
     password = random_password()
     api.register(email, password)
     api.login(email, password)
     return api
+
+
+@pytest.fixture()
+def api_user() -> DeSECAPIV1Client:
+    """
+    Access to the API with a fresh user account (zero domains, one token). Authorization header
+    is preconfigured, email address and password are randomly chosen.
+    """
+    return create_api_user()
 
 
 @pytest.fixture()
@@ -388,6 +396,18 @@ def api_user_domain(api_user) -> DeSECAPIV1Client:
     """
     api_user.domain_create(random_domainname())
     return api_user
+
+
+@pytest.fixture(scope='module')
+def api_user_shared_domain() -> DeSECAPIV1Client:
+    """
+    Access to the API with a user account that owns a domain with random name. Account and domain
+    are shared by the tests of a module, so the domain has records left by other tests. Tests
+    create their records at a random subname.
+    """
+    api = create_api_user()
+    api.domain_create(random_domainname())
+    return api
 
 
 @pytest.fixture()
