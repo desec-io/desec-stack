@@ -17,7 +17,17 @@ from dns import rdataclass, rdatatype
 from dns.rdtypes import ANY, IN
 
 from desecapi import pdns
-from desecapi.dns import AAAA, CERT, CNAME, LOC, MX, NS, SRV, LongQuotedTXT
+from desecapi.dns import (
+    AAAA,
+    CERT,
+    CNAME,
+    LOC,
+    MX,
+    NS,
+    SRV,
+    LongQuotedTXT,
+    validate_names,
+)
 
 from .base import validate_lower, validate_upper
 
@@ -308,6 +318,7 @@ class RR(ExportModelOperationsMixin("RR"), models.Model):
                 rdata = rdclass.from_wire_parser(
                     rdclass=rdataclass.IN, rdtype=rdtype, parser=parser
                 )
+            validate_names(rdata)
 
             # Convert to canonical presentation format, disable chunking of records.
             # Exempt types with hardcoded chunksize (prevents "got multiple values for keyword argument 'chunksize'").
