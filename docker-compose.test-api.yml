@@ -5,6 +5,7 @@ services:
     entrypoint: ["/bin/bash", "-c", "pip install -q --root-user-action=ignore -r requirements-dev.txt && exec \"$$@\"", "--"]
     environment:
       - DJANGO_SETTINGS_MODULE=api.settings_quick_test
+      - DESECSTACK_API_TEST_SEED
     logging:
       driver: "json-file"
     restart: "no"

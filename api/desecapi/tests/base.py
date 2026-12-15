@@ -1,5 +1,6 @@
 import base64
 import operator
+import os
 import random
 import re
 import socket
@@ -743,7 +744,7 @@ class DesecTestCase(MockPDNSTestCase):
 
     def setUp(self):
         super().setUp()
-        random.seed(0xDE5EC)
+        random.seed(int(os.environ.get("DESECSTACK_API_TEST_SEED", 0xDE5EC)))
         self.admin = self.create_user(is_admin=True)
         self.auto_delegation_domains = [
             self.create_domain(name=name) for name in self.AUTO_DELEGATION_DOMAINS
@@ -788,7 +789,7 @@ class DesecTestCase(MockPDNSTestCase):
         if not suffix:
             suffix = cls.PUBLIC_SUFFIXES
         if isinstance(suffix, set):
-            suffix = random.sample(list(suffix), 1)[0]
+            suffix = random.choice(sorted(suffix))
         return (
             random.choice(string.ascii_letters)
             + cls.random_string()

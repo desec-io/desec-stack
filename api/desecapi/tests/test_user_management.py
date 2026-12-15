@@ -654,7 +654,7 @@ class NoUserAccountTestCase(UserLifeCycleTestCase):
                 domain="co.uk",
                 expect_failure_response=self.assertRegistrationFailureDomainUnavailableResponse,
             )
-        local_public_suffix = random.sample(list(self.AUTO_DELEGATION_DOMAINS), 1)[0]
+        local_public_suffix = random.choice(sorted(self.AUTO_DELEGATION_DOMAINS))
         with self.get_psl_context_manager(local_public_suffix):
             self._test_registration_with_domain(
                 domain=self.random_domain_name(suffix=local_public_suffix)
@@ -662,7 +662,7 @@ class NoUserAccountTestCase(UserLifeCycleTestCase):
 
     def test_registration_with_domain_below_local_public_suffix(self):
         PublicSuffixMockMixin.setUpMockPatch(self)
-        local_public_suffix = random.sample(list(self.AUTO_DELEGATION_DOMAINS), 1)[0]
+        local_public_suffix = random.choice(sorted(self.AUTO_DELEGATION_DOMAINS))
         with self.get_psl_context_manager(local_public_suffix):
             self._test_registration_with_domain(
                 domain="sub." + self.random_domain_name(suffix=local_public_suffix),
@@ -675,7 +675,7 @@ class NoUserAccountTestCase(UserLifeCycleTestCase):
         with self.get_psl_context_manager("."):
             _, _, domain = self._test_registration_with_domain()
 
-        local_public_suffix = random.sample(list(self.AUTO_DELEGATION_DOMAINS), 1)[0]
+        local_public_suffix = random.choice(sorted(self.AUTO_DELEGATION_DOMAINS))
         with self.get_psl_context_manager(local_public_suffix):
             self._test_registration_with_domain(
                 domain=self.random_domain_name(suffix=local_public_suffix),
@@ -896,7 +896,7 @@ class NoUserAccountTestCase(UserLifeCycleTestCase):
         self._test_registration(password=self.random_password(), late_captcha=True)
 
         PublicSuffixMockMixin.setUpMockPatch(self)
-        local_public_suffix = random.sample(list(self.AUTO_DELEGATION_DOMAINS), 1)[0]
+        local_public_suffix = random.choice(sorted(self.AUTO_DELEGATION_DOMAINS))
         # Late captcha sign-up allows domain registration (Nextcloud VM workflow)
         for register_lps in [True, False]:
             domain = self.random_domain_name(suffix=local_public_suffix)
