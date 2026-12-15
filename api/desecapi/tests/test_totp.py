@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timedelta
 from urllib.parse import quote
 
@@ -123,8 +124,12 @@ class TOTPFactorTestCase(DomainOwnerTestCase):
         )
 
         # Wrong code won't work
-        now = datetime.now()
         step = timedelta(seconds=30)
+        # The codes below are relative to the current time step, which must not end
+        # during the test
+        if (remaining := step.seconds - time.time() % step.seconds) < 5:
+            time.sleep(remaining)
+        now = datetime.now()
         authenticator = TOTP(totp["secret"], digits=6)
         url = self.reverse("v1:totp-detail", pk=totp["id"]) + "verify/"
         for message, codes in {
