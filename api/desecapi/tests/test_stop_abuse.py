@@ -1,3 +1,4 @@
+import dns.resolver
 from django.conf import settings
 from django.core import management
 
@@ -73,6 +74,24 @@ class StopAbuseCommandTest(DomainOwnerTestCase):
         self.assertTrue(block_exists("3.2.2.3"))
         self.assertTrue(block_exists("4.2.2.4"))
         self.assertFalse(block_exists("40.1.1.1"))
+        self.assertFalse(block_exists("127.0.0.1"))
+
+    def test_remove_rrsets_with_failed_subnet_lookup(self):
+        for exception in dns.resolver.LifetimeTimeout, dns.resolver.NoNameservers:
+            with self.subTest(exception=exception.__name__):
+                self.asn_origin_lookup.side_effect = exception
+                blocked_subnet = models.BlockedSubnet.from_ip("3.2.2.3")
+                self.assertEqual(blocked_subnet.asn, 0)
+                self.assertEqual(str(blocked_subnet.subnet), "3.2.2.0/24")
+
+        with self.assertRequests(
+            self.requests_desec_rr_sets_update(name=self.my_domain.name)
+        ):
+            management.call_command("stop-abuse", self.my_domain)
+        self.assertEqual(
+            models.RRset.objects.filter(domain__name=self.my_domain.name).count(), 1
+        )  # only NS left
+        self.assertTrue(block_exists("3.2.2.3"))
         self.assertFalse(block_exists("127.0.0.1"))
 
     def test_disable_user_by_domain_name(self):

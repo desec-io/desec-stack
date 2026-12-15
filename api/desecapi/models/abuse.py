@@ -26,13 +26,14 @@ class BlockedSubnet(models.Model):
     @classmethod
     def from_ip(cls, ip):
         # Fetch IP metadata provided by Team Cymru, https://www.team-cymru.com/ip-asn-mapping
+        # The same fields are available from ipasn.net (DNS, in different order) and bgp.tools (whois).
         qname = IPv4Address(ip).reverse_pointer.replace(
             "in-addr.arpa", "origin.asn.cymru.com"
         )
         try:
             answer = dns.resolver.resolve(qname, "TXT")[0]
             parts = str(answer).strip('"').split("|")
-        except dns.resolver.LifetimeTimeout:
+        except (dns.resolver.LifetimeTimeout, dns.resolver.NoNameservers):
             # In over a year of operation, there was never a smaller network than /24
             print(f"Could not determine ASN and subnet for {ip}, using 0 and /24")
             parts = ["0", f"{ip}/24", "", "", str(date.today())]
