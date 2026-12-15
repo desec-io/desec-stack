@@ -96,6 +96,7 @@ def test_modify(api_user_domain: DeSECAPIV1Client):
     )
 
 
+@pytest.mark.serial  # shifts the clock of the stack
 def test_rrsig_rollover(api_user_domain: DeSECAPIV1Client):
     old_serial = NSLordClient.query(api_user_domain.domain, 'SOA')[0].serial
     with FaketimeShift(days=7):

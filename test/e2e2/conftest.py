@@ -29,6 +29,7 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "performance: mark test as expensive performance test")
+    config.addinivalue_line("markers", "serial: mark test as unable to run while other tests are running")
 
 
 def pytest_collection_modifyitems(config, items):
