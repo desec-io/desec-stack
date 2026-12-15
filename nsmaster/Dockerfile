@@ -1,4 +1,4 @@
-FROM ubuntu:jammy
+FROM ubuntu:resolute
 
 COPY ./entrypoint.sh /root/
 CMD ["/root/entrypoint.sh"]
@@ -13,15 +13,20 @@ RUN apt-get update && apt-get install -y \
     --no-install-recommends && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN set -ex \
-    && echo 'deb [arch=amd64] http://repo.powerdns.com/ubuntu jammy-auth-48 main' \
-        >> /etc/apt/sources.list \
+    && export GNUPGHOME="$(mktemp -d)" \
+    && gpg --keyserver keyserver.ubuntu.com --recv-keys 9FAAA5577E8FCF62093D036C1B0C6205FD380FBB \
+    && install -d /etc/apt/keyrings \
+    && gpg --export 9FAAA5577E8FCF62093D036C1B0C6205FD380FBB > /etc/apt/keyrings/pdns.gpg \
+    && gpgconf --kill all \
+    && rm -rf "$GNUPGHOME" \
+    && echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/pdns.gpg] http://repo.powerdns.com/ubuntu resolute-auth-51 main' \
+        > /etc/apt/sources.list.d/pdns.list \
     && echo 'Package: pdns-*' > /etc/apt/preferences.d/pdns \
     && echo 'Pin: origin repo.powerdns.com' >> /etc/apt/preferences.d/pdns \
-    && echo 'Pin-Priority: 600' >> /etc/apt/preferences.d/pdns \
-    && apt-key adv --keyserver keyserver.ubuntu.com --recv 0x1B0C6205FD380FBB
+    && echo 'Pin-Priority: 600' >> /etc/apt/preferences.d/pdns
 
 RUN apt-get update \
-    && apt-get install -y pdns-server pdns-backend-pgsql postgresql-client-14 iproute2 \
+    && apt-get install -y pdns-server pdns-backend-pgsql postgresql-client iproute2 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /etc/powerdns/
