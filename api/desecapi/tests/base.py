@@ -8,6 +8,7 @@ from contextlib import nullcontext
 from functools import partial, reduce
 from unittest import mock
 
+import dns.resolver
 import responses
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
@@ -265,6 +266,13 @@ class MockPDNSTestCase(APITestCase):
     By default, requests are intercepted but unexpected will result in a failed test. To set pdns API request
     expectations, use the `with MockPDNSTestCase.assertPdns*` context managers.
     """
+
+    # Answers of the IP to ASN mapping service for BlockedSubnet, by IP address
+    ASN_ORIGINS = {
+        "3.2.2.3": "64496 | 3.2.2.0/24 | US | arin | 2001-02-03",
+        "4.2.2.4": "64497 | 4.2.0.0/16 | US | arin | 2002-03-04",
+        "40.1.1.1": "64498 | 40.1.0.0/17 | US | arin | 2003-04-05",
+    }
 
     PDNS_ZONES = r"/zones\?rrsets=false"
     PDNS_ZONE_CRYPTO_KEYS = r"/zones/(?P<id>[^/]+)/cryptokeys"
@@ -624,8 +632,21 @@ class MockPDNSTestCase(APITestCase):
         finally:
             self.responses.reset()
 
+    @classmethod
+    def _mock_asn_origin_lookup(cls, qname, rdtype):
+        labels = qname.removesuffix(".origin.asn.cymru.com").split(".")
+        try:
+            return [f'"{cls.ASN_ORIGINS[".".join(reversed(labels))]}"']
+        except KeyError:
+            raise dns.resolver.NXDOMAIN
+
     def setUp(self):
         super().setUp()
+        patcher = mock.patch.object(
+            dns.resolver, "resolve", side_effect=self._mock_asn_origin_lookup
+        )
+        self.asn_origin_lookup = patcher.start()
+        self.addCleanup(patcher.stop)
         self.responses = responses.RequestsMock(assert_all_requests_are_fired=False)
         self.responses.start()
         for request in [
