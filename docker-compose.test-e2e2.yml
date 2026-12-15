@@ -3,6 +3,9 @@ services:
   www:
     environment:
     - DESECSTACK_E2E_TEST=TRUE # increase abuse limits and such
+    # The tests reach www through the front network. Host port 443 is taken on some GitHub-hosted runners,
+    # https://github.com/actions/runner-images/issues/15496
+    ports: !reset []
     volumes:
     - autocert:/autocert/
 
