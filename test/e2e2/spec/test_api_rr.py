@@ -120,7 +120,7 @@ VALID_RECORDS_CANONICAL = {
         'NZ3nuZqQ9VjVLYiPURbdkYxWfUvFdVawfqUZ4PGKbVWrFfod8WwHa+gsP4UJ'
         'hLN/nxCalBbc3HnyYo0Inlytu4fumElS7kuUVNielOsJlyUr8kfxU3c6MPk=',
     ],
-    'PTR': ['example.com.', '*.example.com.', r'EXAMPLE\000foo.INTERNAL.'],
+    'PTR': ['example.com.', '*.example.com.', r'EXAMPLE\000foo.INTERNAL.', r'a\$b\(c\)\;d\@e.example.com.'],
     'RP': ['hostmaster.example.com. .', 'hostmaster.EXAMPLE.com. .'],
     'SMIMEA': ['3 1 0 aabbccddeeff'],
     'SPF': [
@@ -345,8 +345,9 @@ INVALID_RECORDS = {
     'NID': ['010 14:4fff:ff20:Ee64', 'd 0014:4fff:ff20:ee64', '20 ::14::ee64'],
     'NS': ['ns1.example.com', '127.0.0.1'],
     'OPENPGPKEY': ['1 2 3'],
-    'PTR': ['"example.com."', '10 *.example.com.'],
-    'RP': ['hostmaster.example.com.', '10 foo.'],
+    'PTR': ['"example.com."', '10 *.example.com.', r'My\032Printer._ipp._tcp.example.com.', r'a\.b.example.com.',
+            r'a\"b.example.com.'],
+    'RP': ['hostmaster.example.com.', '10 foo.', r'first\.last.example.com. .'],
     'SMIMEA': ['3 1 0 aGVsbG8gd29ybGQh', 'x 0 0 aabbccddeeff'],
     'SPF': ['"v=spf1', 'v=spf1 include:example.com ~all'],
     'SRV': ['0 0 0 0', '100 5061 example.com.', '0 0 16920 _foo.example.com.', '0 0 16920 $url.'],

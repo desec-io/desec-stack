@@ -1119,8 +1119,22 @@ class AuthenticatedRRSetTestCase(AuthenticatedRRSetBaseTestCase):
                 "1 2 3",
                 "YWFh\xf0\x9f\x92\xa9YWFh",  # non-alphabet bytes
             ],
-            "PTR": ['"example.com."', "10 *.example.com."],
-            "RP": ["hostmaster.example.com.", "10 foo."],
+            "PTR": [
+                '"example.com."',
+                "10 *.example.com.",
+                # label contents that pdns cannot store
+                r"My\032Printer._ipp._tcp.example.com.",
+                r"My\ Printer._ipp._tcp.example.com.",
+                r"a\.b.example.com.",
+                r"a\046b.example.com.",
+                r"a\"b.example.com.",
+            ],
+            "RP": [
+                "hostmaster.example.com.",
+                "10 foo.",
+                r"first\.last.example.com. .",
+                r". first\032last.example.com.",
+            ],
             "SMIMEA": ["3 1 0 aGVsbG8gd29ybGQh"],
             "SPF": ['"v=spf1', "v=spf1 include:example.com ~all"],
             "SRV": [

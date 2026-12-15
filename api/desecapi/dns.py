@@ -129,6 +129,26 @@ def _NameMixin(name_field, *, allow_root, hostname=True):
     return Mixin
 
 
+# Bytes that pdns cannot take inside a label of a domain name in record contents:
+# its API turns an escaped dot into a label separator, and rejects the others.
+# The dot and the space are listed only until
+# https://github.com/PowerDNS/pdns/issues/18526 is fixed.
+_UNSUPPORTED_LABEL_BYTES = b'. "'
+
+
+def validate_names(rdata):
+    """
+    Raises ValueError if the record contains a domain name that pdns cannot store.
+    """
+    for value in rdata.__getstate__().values():
+        if isinstance(value, dns.name.Name) and any(
+            byte in label for label in value.labels for byte in _UNSUPPORTED_LABEL_BYTES
+        ):
+            raise ValueError(
+                f"domain name labels must not contain dots, spaces, or quotation marks: {value}"
+            )
+
+
 @dns.immutable.immutable
 class CNAME(
     _NameMixin("target", allow_root=True, hostname=False), dns.rdtypes.ANY.CNAME.CNAME
