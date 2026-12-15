@@ -9,14 +9,14 @@ class ReplicationTest(DesecTestCase):
     def test_serials(self):
         url = self.reverse("v1:serial")
         zones = [
-            {"name": "test.example.", "edited_serial": 12345},
-            {"name": "example.org.", "edited_serial": 54321},
+            {"name": "test.example.", "serial": 12345},
+            {"name": "example.org.", "serial": 54321},
         ]
-        serials = {zone["name"]: zone["edited_serial"] for zone in zones}
+        serials = {zone["name"]: zone["serial"] for zone in zones}
         pdns_requests = [
             {
                 "method": "GET",
-                "url": self.get_full_pdns_url(r"/zones", ns="MASTER"),
+                "url": self.get_full_pdns_url(r"/zones\?dnssec=false", ns="MASTER"),
                 "status": 200,
                 "body": json.dumps(zones),
             }

@@ -303,7 +303,9 @@ def construct_catalog_rrset(
 
 
 def get_serials():
+    # dnssec=false keeps nsmaster from looking up the metadata of every zone.
+    # nsmaster does not edit SOA serials, so "serial" is the published serial.
     return {
-        zone["name"]: zone["edited_serial"]
-        for zone in _pdns_get(NSMASTER, "/zones").json()
+        zone["name"]: zone["serial"]
+        for zone in _pdns_get(NSMASTER, "/zones?dnssec=false").json()
     }
