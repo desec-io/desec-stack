@@ -17,4 +17,5 @@ done
 # Manage credentials
 envsubst < /etc/powerdns/pdns.conf.var > /etc/powerdns/pdns.conf
 
-exec pdns_server --daemon=no
+# jemalloc returns the memory freed by transfer and API threads to the system
+LD_PRELOAD=libjemalloc.so.2 exec pdns_server --daemon=no

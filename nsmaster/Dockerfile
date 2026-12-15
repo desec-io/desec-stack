@@ -26,7 +26,7 @@ RUN set -ex \
     && echo 'Pin-Priority: 600' >> /etc/apt/preferences.d/pdns
 
 RUN apt-get update \
-    && apt-get install -y pdns-server pdns-backend-pgsql postgresql-client iproute2 \
+    && apt-get install -y pdns-server pdns-backend-pgsql postgresql-client iproute2 libjemalloc2 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /etc/powerdns/
