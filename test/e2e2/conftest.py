@@ -140,9 +140,6 @@ class DeSECAPIV1Client:
     def _do_request(self, *args, **kwargs):
         if 'verify' in kwargs:
             verify_list = [kwargs.pop('verify')]
-        elif faketime_get() != '+0d':
-            # do not verify SSL if we're in faketime (cert will be expired!?)
-            verify_list = [False]
         else:
             verify_list = [self.verify] + self.verify_alt
 
