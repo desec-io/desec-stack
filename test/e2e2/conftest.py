@@ -235,6 +235,10 @@ class DeSECAPIV1Client:
             data['zonefile'] = zonefile
         response = self.post("/domains/", data=data)
         self.domains[name] = response.json()
+        if response.status_code == 201:
+            # nsmaster drops a retrieval request for a zone whose transfer is in progress. Changes made during the
+            # initial transfer would not arrive there, so wait until it has completed.
+            assert_eventually(lambda: SecondaryNSClient.query(name, 'SOA') is not None, timeout=60)
         return response
 
     def domain_destroy(self, name) -> requests.Response:
