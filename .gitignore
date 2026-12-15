@@ -10,8 +10,9 @@ api/venv
 /*.sh
 /.cache/
 
-# local certificates
+# local data
 /certs/
+/data/
 
 # Webapp development files
 node_modules
