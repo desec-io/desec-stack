@@ -3,9 +3,13 @@ from datetime import timedelta
 from unittest import mock
 
 from django.utils import timezone
-from rest_framework.status import HTTP_200_OK, HTTP_401_UNAUTHORIZED
+from rest_framework.status import (
+    HTTP_200_OK,
+    HTTP_401_UNAUTHORIZED,
+    HTTP_403_FORBIDDEN,
+)
 
-from desecapi.models import Token
+from desecapi.models import Token, TOTPFactor
 from desecapi.tests.base import DynDomainOwnerTestCase
 
 
@@ -85,6 +89,20 @@ class DynUpdateAuthenticationTestCase(DynDomainOwnerTestCase):
 
         self.assertDynDNS12TokenStatus(HTTP_200_OK, self.token, REMOTE_ADDR="10.99.0.5")
         self.assertIsNotNone(Token.objects.get(pk=self.token.pk).last_used)
+
+    def test_mfa(self):
+        login_token = self.create_token(self.owner, mfa=False)
+        self.assertDynDNS12TokenStatus(HTTP_200_OK, login_token)
+
+        # Once the user has MFA enabled, login tokens need to pass it
+        TOTPFactor.objects.create(user=self.owner, last_used=timezone.now())
+        self.assertDynDNS12TokenStatus(HTTP_403_FORBIDDEN, login_token)
+        login_token.mfa = True
+        login_token.save()
+        self.assertDynDNS12TokenStatus(HTTP_200_OK, login_token)
+
+        # API tokens are not subject to MFA
+        self.assertDynDNS12TokenStatus(HTTP_200_OK, self.token)
 
 
 class TokenAuthenticationTestCase(DynDomainOwnerTestCase):
