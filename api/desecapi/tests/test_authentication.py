@@ -58,6 +58,31 @@ class DynUpdateAuthenticationTestCase(DynDomainOwnerTestCase):
                 authorization=authorization, code=HTTP_401_UNAUTHORIZED
             )
 
+    def assertDynDNS12TokenStatus(self, code, token, **kwargs):
+        """
+        Performs a dynDNS update with the given token through each authentication method.
+        """
+        clients = {method: self.client_class() for method in ("token", "basic", "url")}
+        clients["token"].set_credentials_token_auth(token.plain)
+        clients["basic"].set_credentials_basic_auth(self.my_domain.name, token.plain)
+        params = {"url": {"username": self.my_domain.name, "password": token.plain}}
+        for method, client in clients.items():
+            with (
+                self.subTest(method=method),
+                self.assertNoRequestsBut(self.requests_desec_rr_sets_update()),
+            ):
+                response = client.get(
+                    self.reverse("v1:dyndns12update"), params.get(method), **kwargs
+                )
+                self.assertStatus(response, code)
+
+    def test_token_subnets(self):
+        self.token.allowed_subnets = ["10.99.0.0/16"]
+        self.token.save()
+
+        self.assertDynDNS12TokenStatus(HTTP_401_UNAUTHORIZED, self.token)
+        self.assertDynDNS12TokenStatus(HTTP_200_OK, self.token, REMOTE_ADDR="10.99.0.5")
+
 
 class TokenAuthenticationTestCase(DynDomainOwnerTestCase):
     def setUp(self):

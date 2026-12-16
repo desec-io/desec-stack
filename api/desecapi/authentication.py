@@ -22,8 +22,10 @@ from desecapi.serializers import (
 
 
 class DynAuthenticationMixin:
-    def authenticate_credentials(self, username, key):
-        user, token = TokenAuthentication().authenticate_credentials(key)
+    def authenticate_credentials(self, request, username, key):
+        authentication = TokenAuthentication()
+        user, token = authentication.authenticate_credentials(key)
+        authentication.authorize_client(request, token)
         # Make sure username is not misleading
         try:
             if (
@@ -49,6 +51,15 @@ class TokenAuthentication(RestFrameworkTokenAuthentication):
         except TypeError:  # no token given
             return None  # unauthenticated
 
+        self.authorize_client(request, token)
+        return user, token
+
+    @staticmethod
+    def authorize_client(request, token):
+        """
+        Checks the client address against the token's allowed subnets.
+        Every authentication class that accepts tokens calls this after authenticate_credentials().
+        """
         # REMOTE_ADDR is populated by the environment of the wsgi-request [1], which in turn is set up by nginx as per
         # uwsgi_params [2]. The value of $remote_addr finally is given by the network connection [3].
         # [1]: https://github.com/django/django/blob/stable/3.1.x/django/core/handlers/wsgi.py#L77
@@ -65,8 +76,6 @@ class TokenAuthentication(RestFrameworkTokenAuthentication):
         # However, the django-postgres-extensions package is unmaintained, and the GitHub repo has been archived.
         if not any(client_ip in subnet for subnet in token.allowed_subnets):
             raise exceptions.AuthenticationFailed("Invalid token.")
-
-        return user, token
 
     def authenticate_credentials(self, key):
         key = Token.make_hash(key)
@@ -118,7 +127,7 @@ class BasicTokenAuthentication(BaseAuthentication, DynAuthenticationMixin):
             username, key = (
                 base64.b64decode(auth[1]).decode(HTTP_HEADER_ENCODING).split(":")
             )
-            return self.authenticate_credentials(username, key)
+            return self.authenticate_credentials(request, username, key)
         except Exception:
             raise exceptions.AuthenticationFailed("badauth")
 
@@ -148,7 +157,9 @@ class URLParamAuthentication(BaseAuthentication, DynAuthenticationMixin):
 
         try:
             return self.authenticate_credentials(
-                request.query_params["username"], request.query_params["password"]
+                request,
+                request.query_params["username"],
+                request.query_params["password"],
             )
         except Exception:
             raise exceptions.AuthenticationFailed("badauth")
