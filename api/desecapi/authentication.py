@@ -57,7 +57,7 @@ class TokenAuthentication(RestFrameworkTokenAuthentication):
     @staticmethod
     def authorize_client(request, token):
         """
-        Checks the client address against the token's allowed subnets.
+        Checks the client address against the token's allowed subnets and records the token's use.
         Every authentication class that accepts tokens calls this after authenticate_credentials().
         """
         # REMOTE_ADDR is populated by the environment of the wsgi-request [1], which in turn is set up by nginx as per
@@ -77,6 +77,11 @@ class TokenAuthentication(RestFrameworkTokenAuthentication):
         if not any(client_ip in subnet for subnet in token.allowed_subnets):
             raise exceptions.AuthenticationFailed("Invalid token.")
 
+        # last_used must only be updated once the client address has been admitted. Otherwise, the holder of a leaked
+        # token could prolong its validity (max_unused_period) from outside the allowed subnets.
+        token.last_used = timezone.now()
+        token.save(update_fields=["last_used"])
+
     def authenticate_credentials(self, key):
         key = Token.make_hash(key)
         try:
@@ -86,8 +91,6 @@ class TokenAuthentication(RestFrameworkTokenAuthentication):
 
         if not token.is_valid:
             raise exceptions.AuthenticationFailed("Invalid token.")
-        token.last_used = timezone.now()
-        token.save(update_fields=["last_used"])
         return user, token
 
 

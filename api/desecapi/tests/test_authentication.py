@@ -81,7 +81,10 @@ class DynUpdateAuthenticationTestCase(DynDomainOwnerTestCase):
         self.token.save()
 
         self.assertDynDNS12TokenStatus(HTTP_401_UNAUTHORIZED, self.token)
+        self.assertIsNone(Token.objects.get(pk=self.token.pk).last_used)
+
         self.assertDynDNS12TokenStatus(HTTP_200_OK, self.token, REMOTE_ADDR="10.99.0.5")
+        self.assertIsNotNone(Token.objects.get(pk=self.token.pk).last_used)
 
 
 class TokenAuthenticationTestCase(DynDomainOwnerTestCase):
