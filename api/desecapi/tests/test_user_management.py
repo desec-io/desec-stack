@@ -176,10 +176,13 @@ class UserManagementTestCase(DesecTestCase, PublicSuffixMockMixin):
             User.objects.get(email=email)
 
     def assertRegistrationEmail(self, recipient, domain=None, reset=True):
+        if domain:
+            # The domain name is chosen by whoever registers and is not passed on to the recipient
+            self.assertNotIn(domain, mail.outbox[-1].body)
         return self.assertEmailSent(
             subject_contains="deSEC",
             body_contains=(
-                "You are about to set up"
+                "To create your account and finish the registration"
                 if domain
                 else "As we may need to contact you in the future"
             ),
