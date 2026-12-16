@@ -910,6 +910,27 @@ class NoUserAccountTestCase(UserLifeCycleTestCase):
             ):
                 self._test_registration(domain=domain, late_captcha=True)
 
+    def test_registration_verification_payload_not_an_object(self):
+        email, _, response = self.register_user(late_captcha=True)
+        self.assertRegistrationSuccessResponse(response)
+        confirmation_link = self.assertRegistrationEmail(email)
+        captcha_id, captcha_solution = self.get_captcha()
+        data = {"captcha": {"id": captcha_id, "solution": captcha_solution}}
+
+        for payload, datatype in [([data], "list"), ([], "list"), ("foo", "str")]:
+            response = self.client.verify(confirmation_link, data=payload)
+            self.assertStatus(response, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(
+                response.data["non_field_errors"],
+                [f"Invalid data. Expected a dictionary, but got {datatype}."],
+            )
+            self.assertIsNone(User.objects.get(email=email).is_active)
+
+        # The captcha was not consumed by the rejected requests
+        response = self.client.verify(confirmation_link, data=data)
+        self.assertRegistrationVerificationSuccessResponse(response)
+        self.assertTrue(User.objects.get(email=email).is_active)
+
     def test_registration_with_override_token(self):
         token = self.create_token(owner=self.create_user(), perm_manage_tokens=True)
         self.client.credentials(HTTP_AUTHORIZATION="Token " + token.plain)

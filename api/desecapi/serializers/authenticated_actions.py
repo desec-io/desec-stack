@@ -1,5 +1,6 @@
 import binascii
 import json
+from collections.abc import Mapping
 from datetime import timedelta
 
 from django.conf import settings
@@ -97,6 +98,12 @@ class AuthenticatedActionSerializer(serializers.ModelSerializer):
             else:
                 msg = f"This code is invalid, possibly because it expired (validity: {validity_period})."
             raise serializers.ValidationError({api_settings.NON_FIELD_ERRORS_KEY: msg})
+
+        if not isinstance(data, Mapping):
+            msg = self.error_messages["invalid"].format(datatype=type(data).__name__)
+            raise serializers.ValidationError(
+                {api_settings.NON_FIELD_ERRORS_KEY: [msg]}, code="invalid"
+            )
 
         # add extra fields added by the user, but give precedence to fields unpacked from the code
         data = {**data, **unpacked_data}
