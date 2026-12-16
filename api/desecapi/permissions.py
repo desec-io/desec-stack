@@ -1,4 +1,4 @@
-from ipaddress import IPv4Address, IPv4Network
+from ipaddress import IPv4Network, ip_address
 
 from django.conf import settings
 from rest_framework import permissions
@@ -138,7 +138,7 @@ class IsVPNClient(permissions.BasePermission):
     message = "Inadmissible client IP."
 
     def has_permission(self, request, view):
-        ip = IPv4Address(request.META.get("REMOTE_ADDR"))
+        ip = ip_address(request.META.get("REMOTE_ADDR"))
         return ip in IPv4Network("10.8.0.0/24")
 
 

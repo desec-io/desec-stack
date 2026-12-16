@@ -24,8 +24,9 @@ class ReplicationTest(DesecTestCase):
 
         # Run twice to make sure cache output varies on remote address
         for _ in range(2):
-            response = self.client.get(path=url, REMOTE_ADDR="123.8.0.2")
-            self.assertStatus(response, status.HTTP_401_UNAUTHORIZED)
+            for remote_addr in ("123.8.0.2", "2001:db8::2"):
+                response = self.client.get(path=url, REMOTE_ADDR=remote_addr)
+                self.assertStatus(response, status.HTTP_401_UNAUTHORIZED)
 
             with self.assertRequests(pdns_requests):
                 response = self.client.get(path=url, REMOTE_ADDR="10.8.0.2")
