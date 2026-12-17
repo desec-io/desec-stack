@@ -1,12 +1,16 @@
 import time
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from urllib.parse import quote
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from pyotp import TOTP
 from rest_framework import status
 
+from desecapi.models import TOTPFactor
 from desecapi.tests.base import DomainOwnerTestCase
+from desecapi.views import TOTPViewSet
 
 
 class TOTPFactorTestCase(DomainOwnerTestCase):
@@ -68,6 +72,101 @@ class TOTPFactorTestCase(DomainOwnerTestCase):
                 self.reverse("v1:rrset@", name=self.my_domain, subname="", type="NS")
             )
             assert_status(response)
+
+    def _create_factor(self, user, activated=True):
+        factor = TOTPFactor.objects.create(user=user)
+        if activated:
+            self.assertTrue(factor.verify(TOTP(factor.base32_secret, digits=6).now()))
+            factor.last_verified_timestep -= 2  # allow using a code again
+            factor.save()
+        url = self.reverse("v1:totp-detail", pk=factor.pk) + "verify/"
+        return factor, url, TOTP(factor.base32_secret, digits=6).now()
+
+    def test_verify_factor_of_other_user(self):
+        other_user = self.create_user()
+        other_token = self.create_token(owner=other_user, mfa=False)
+        factor, url, code = self._create_factor(other_user)
+        last_verified_timestep = factor.last_verified_timestep
+
+        # The factor of another user neither checks codes nor steps up the token
+        for data in ({"code": code}, {"code": "000000"}, {}):
+            response = self.client.post(url, data)
+            self.assertResponse(response, status.HTTP_404_NOT_FOUND)
+        self.token.refresh_from_db()
+        self.assertIs(self.token.mfa, False)
+        factor.refresh_from_db()
+        self.assertEqual(factor.last_verified_timestep, last_verified_timestep)
+
+        # The factor's user steps up their token with the same code
+        self.client.credentials(HTTP_AUTHORIZATION="Token " + other_token.plain)
+        response = self.client.post(url, {"code": code})
+        self.assertResponse(
+            response, status.HTTP_200_OK, {"detail": "The code was correct."}
+        )
+        other_token.refresh_from_db()
+        self.assertIs(other_token.mfa, True)
+        self.token.refresh_from_db()
+        self.assertIs(self.token.mfa, False)
+
+    def test_verify_with_api_token(self):
+        factor, url, code = self._create_factor(self.owner)
+        last_verified_timestep = factor.last_verified_timestep
+        api_token = self.create_token(owner=self.owner, perm_manage_tokens=True)
+        self.assertIsNone(api_token.mfa)
+
+        # API tokens are not stepped up
+        self.client.credentials(HTTP_AUTHORIZATION="Token " + api_token.plain)
+        response = self.client.post(url, {"code": code})
+        self.assertResponse(response, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.data["code"], "login_token_required")
+        api_token.refresh_from_db()
+        self.assertIsNone(api_token.mfa)
+        factor.refresh_from_db()
+        self.assertEqual(factor.last_verified_timestep, last_verified_timestep)
+
+    def test_activation_regardless_of_authentication(self):
+        other_user = self.create_user()
+        api_token = self.create_token(owner=self.owner)
+        credentials = [
+            {},
+            {"HTTP_AUTHORIZATION": "Token " + self.token.plain},
+            {"HTTP_AUTHORIZATION": "Token " + api_token.plain},
+        ]
+        for user in (self.owner, other_user):
+            for kwargs in credentials:
+                factor, url, code = self._create_factor(user, activated=False)
+                self.client.credentials(**kwargs)
+                response = self.client.post(url, {"code": code})
+                self.assertResponse(
+                    response,
+                    status.HTTP_200_OK,
+                    {"detail": "Your TOTP token has been activated!"},
+                )
+                factor.refresh_from_db()
+                self.assertIsNotNone(factor.last_used)
+                factor.delete()
+
+        # Activation does not step up the token
+        self.token.refresh_from_db()
+        self.assertIs(self.token.mfa, False)
+        api_token.refresh_from_db()
+        self.assertIsNone(api_token.mfa)
+
+    def test_queryset_without_authentication(self):
+        self._create_factor(self.owner)
+        new_factor, _, _ = self._create_factor(self.create_user(), activated=False)
+
+        # Without authentication, only factors that are not activated yet can be verified
+        for action, method, factors in [
+            ("list", "GET", []),
+            ("retrieve", "GET", []),
+            ("destroy", "DELETE", []),
+            ("verify", "GET", []),
+            ("verify", "POST", [new_factor]),
+        ]:
+            request = SimpleNamespace(user=AnonymousUser(), method=method)
+            view = TOTPViewSet(action=action, request=request)
+            self.assertCountEqual(view.get_queryset(), factors)
 
     def test_workflow(self):
         # Request setting up TOTP factor
@@ -164,7 +263,7 @@ class TOTPFactorTestCase(DomainOwnerTestCase):
 
         # Anonymous verification only allowed for activation
         response = self.client.post(url, {"code": authenticator.at(now)})
-        self.assertResponse(response, status.HTTP_401_UNAUTHORIZED)
+        self.assertResponse(response, status.HTTP_404_NOT_FOUND)
 
         # Token has not yet passed MFA, but GET'ing TOTP list is allowed
         self.assertIs(self.token.mfa, False)  # assertFalse would allow None
