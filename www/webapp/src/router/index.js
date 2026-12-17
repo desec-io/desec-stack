@@ -2,18 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomePage from '@/views/HomePage.vue'
 import {HTTP, headerOffset} from '@/utils';
 import {useUserStore} from "@/store/user";
-
-const lazy = (loader) => () => loader().catch((error) => {
-  const message = error?.message || '';
-  if (
-    message.includes('Failed to fetch dynamically imported module') ||
-    message.includes('Importing a module script failed') ||
-    message.includes('error loading dynamically imported module')
-  ) {
-    window.location.reload();
-  }
-  throw error;
-});
+import {lazy, reloadOnRouteLoadError} from '@/router/lazy';
 
 /** @type {import('vue-router').RouteRecordRaw[]} */
 const routes = [
@@ -217,5 +206,7 @@ router.beforeEach((to, /*from*/) => {
     }
   }
 });
+
+reloadOnRouteLoadError(router);
 
 export default router
