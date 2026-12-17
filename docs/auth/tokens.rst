@@ -32,6 +32,7 @@ A JSON object representing a token has the following structure::
         "mfa": false,
         "max_age": "365 00:00:00",
         "max_unused_period": null,
+        "throttle_daily_rate": null,
         "name": "my new token",
         "perm_create_domain": false,
         "perm_delete_domain": false,
@@ -169,6 +170,24 @@ Field details:
     does not have this flag set cannot access the ``auth/tokens/`` endpoints,
     nor the :ref:`account endpoint <retrieve-account-information>`
     (``auth/account/``).
+
+``throttle_daily_rate``
+    :Access mode: read, write
+    :Type: integer or ``null``
+
+    Per-token limit on the number of API requests that can be made through
+    this token per day (sliding 24-hour window).  This containment limit
+    ensures that a malfunctioning client (e.g., one that ignores ``429``
+    responses) can only exhaust the budget of the token it uses, without
+    preventing management of the account through other tokens or the web
+    interface (see :ref:`rate limits <rate-limits>`).  The limit applies on
+    top of the account-wide daily limit, which remains in effect regardless.
+
+    If ``null``, the default per-token limit applies (currently 500 requests
+    per day).  Values must be at least 1 and cannot exceed the account-wide
+    daily limit (currently 2000 requests per day).  If the account-wide limit
+    is lowered at a later time, a configured per-token limit is effectively
+    capped at the account-wide limit (see :ref:`rate limits <rate-limits>`).
 
 ``token``
     :Access mode: read-once

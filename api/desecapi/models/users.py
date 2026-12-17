@@ -203,6 +203,7 @@ class User(ExportModelOperationsMixin("User"), AbstractBaseUser):
             "confirm-account": slow_lane,
             "create-totp": fast_lane,
             "password-change-confirmation": fast_lane,
+            "quota-warning": slow_lane,
             "reset-password": fast_lane,
             "delete-account": fast_lane,
             "domain-dyndns": fast_lane,
