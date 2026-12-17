@@ -7,10 +7,11 @@ on:
     paths-ignore:
       - 'docs/**'
   pull_request:
-    # run for pull requests against main
+    # run for pull requests against main, unless they only change the webapp (see test-webapp.yml)
     branches: [ main ]
     paths-ignore:
       - 'docs/**'
+      - 'www/webapp/**'
 
 env:
   DESECSTACK_DOMAIN: your.hostname.example.com
@@ -50,26 +51,6 @@ jobs:
       run: ruff format --check api/ gatekeeper/
     - name: Lint desecapi
       run: ruff check api/
-
-  test-webapp:
-    # lints the webapp and runs its unit tests
-    runs-on: ubuntu-latest
-    steps:
-    - name: Check out code
-      uses: actions/checkout@v7
-    - name: Set up Node.js
-      uses: actions/setup-node@v7
-      with:
-        node-version: 24
-    - name: Install webapp dependencies
-      run: npm install
-      working-directory: www/webapp
-    - name: Run webapp linter
-      run: npm run lint
-      working-directory: www/webapp
-    - name: Run webapp tests
-      run: npm test
-      working-directory: www/webapp
 
   test-gatekeeper:
     # runs gatekeeper unit tests

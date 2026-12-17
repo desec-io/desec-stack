@@ -1,0 +1,38 @@
+name: test-webapp
+
+on:
+  push:
+    # run on push to main branch
+    branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+  pull_request:
+    # run for pull requests against main that change the webapp
+    branches: [ main ]
+    paths:
+      - 'www/webapp/**'
+      - '.github/workflows/test-webapp.yml'
+
+jobs:
+  test-webapp:
+    # lints the webapp, runs its unit tests, and builds it
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - name: Install webapp dependencies
+      run: npm install
+      working-directory: www/webapp
+    - name: Run webapp linter
+      run: npm run lint
+      working-directory: www/webapp
+    - name: Run webapp tests
+      run: npm test
+      working-directory: www/webapp
+    - name: Build webapp
+      run: npm run build
+      working-directory: www/webapp
