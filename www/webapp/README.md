@@ -34,6 +34,13 @@ which Vite reads in development mode only. To use other values, put them in
 npm run build
 ```
 
+### Checks in a browser that the production build renders
+```
+npm run test:smoke
+```
+This serves the build from `dist/` and loads a few pages in headless Chrome.
+Set `CHROME_PATH` to use another Chromium-based browser.
+
 ### Lints and fixes files
 ```
 npm run lint

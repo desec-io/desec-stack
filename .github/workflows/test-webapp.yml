@@ -15,7 +15,7 @@ on:
 
 jobs:
   test-webapp:
-    # lints the webapp, runs its unit tests, and builds it
+    # lints the webapp, runs its unit tests, builds it, and checks in a browser that the build renders
     runs-on: ubuntu-latest
     steps:
     - name: Check out code
@@ -35,4 +35,7 @@ jobs:
       working-directory: www/webapp
     - name: Build webapp
       run: npm run build
+      working-directory: www/webapp
+    - name: Run webapp smoke test
+      run: npm run test:smoke
       working-directory: www/webapp
