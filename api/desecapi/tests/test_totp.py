@@ -161,7 +161,6 @@ class TOTPFactorTestCase(DomainOwnerTestCase):
             ("list", "GET", []),
             ("retrieve", "GET", []),
             ("destroy", "DELETE", []),
-            ("verify", "GET", []),
             ("verify", "POST", [new_factor]),
         ]:
             request = SimpleNamespace(user=AnonymousUser(), method=method)
@@ -221,6 +220,10 @@ class TOTPFactorTestCase(DomainOwnerTestCase):
         self.assertResponse(
             response, status.HTTP_400_BAD_REQUEST, {"code": ["This field is required."]}
         )
+
+        # Verify is for POST only
+        for method in (self.client.get, self.client.put, self.client.delete):
+            self.assertStatus(method(url), status.HTTP_405_METHOD_NOT_ALLOWED)
 
         # Wrong code won't work
         step = timedelta(seconds=30)

@@ -33,7 +33,7 @@ class TOTPViewSet(IdempotentDestroyMixin, viewsets.ModelViewSet):
         q = Q(pk__in=[])  # nothing, unless a condition below applies
         if self.request.user.is_authenticated:
             q |= Q(user=self.request.user)
-        if self.action == "verify" and self.request.method == "POST":
+        if self.action == "verify":
             # A factor that is not activated yet can be verified by anyone who has its secret
             q |= Q(last_used__isnull=True)
         return self.serializer_class.Meta.model.objects.filter(q)
