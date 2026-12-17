@@ -372,6 +372,7 @@ export default {
         host: 'fra-1.c.desec.io',
         left: '49.0%',
         top: '23.0%',
+        adopted_by: 'Uberspace',
       },
       {
         name: 'New York (ns2.desec.org)',
