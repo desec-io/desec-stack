@@ -200,12 +200,12 @@ export default {
   methods: {
     fieldInvalid(index) {
       const valueState = this.v$?.fields?.[index]?.value || this.v$?.fields?.$each?.[index]?.value;
-      return !!valueState?.$invalid;
+      return !!valueState?.$invalid || this.serverErrorMessages(index).length > 0;
     },
     fieldErrorMessages(index) {
       const valueState = this.v$?.fields?.[index]?.value || this.v$?.fields?.$each?.[index]?.value;
       if (!valueState) {
-        return [];
+        return this.serverErrorMessages(index);
       }
       if (Array.isArray(valueState.$errors) && valueState.$errors.length) {
         const resolveMessage = (err) => {
@@ -227,7 +227,11 @@ export default {
       if (valueState.$invalid) {
         return ['Invalid input.'];
       }
-      return [];
+      return this.serverErrorMessages(index);
+    },
+    serverErrorMessages(index) {
+      // These are about the record as a whole, so show them once, at its first field
+      return index === 0 ? this.errorMessages : [];
     },
     focus() {
       this.$refs.input[0].focus();
