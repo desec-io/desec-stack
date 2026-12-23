@@ -1,5 +1,7 @@
 import copy
 from contextlib import nullcontext
+from functools import partial
+from itertools import compress, product
 
 from django.conf import settings
 from rest_framework import status
@@ -756,6 +758,71 @@ class AuthenticatedRRSetBulkTestCase(AuthenticatedRRSetBaseTestCase):
             ),
             status.HTTP_405_METHOD_NOT_ALLOWED,
         )
+
+    def test_token_domain_policy_granular_permissions(self):
+        domain = self.my_empty_domain
+        policy = self.token.tokendomainpolicy_set.create(
+            domain=None, subname=None, type=None
+        )
+        policy.refresh_from_db()  # token_user is set by trigger
+        existing = {"subname": "existing", "type": "A", "ttl": 3600}
+        new = {"subname": "new", "type": "A", "ttl": 3600}
+        content = {"records": ["1.2.3.4"]}
+        empty = {"records": []}
+
+        client, name = self.client, domain.name
+        create, update, delete = (
+            {field} for field in ("perm_create", "perm_update", "perm_delete")
+        )
+        requests = [
+            ("POST", create, lambda: client.bulk_post_rr_sets(name, [new | content]))
+        ]
+        for method, func in (
+            ("PATCH", client.bulk_patch_rr_sets),
+            ("PUT", client.bulk_put_rr_sets),
+        ):
+            for action, required, data in (
+                ("create", create, [new | content]),
+                ("update", update, [existing | content]),
+                ("delete", delete, [existing | empty]),
+                ("create+update", create | update, [new | content, existing | content]),
+                ("create+delete", create | delete, [new | content, existing | empty]),
+            ):
+                requests.append(
+                    (f"{method} {action}", required, partial(func, name, data))
+                )
+
+        for values in product([False, True], repeat=len(policy.PERMISSION_FIELDS)):
+            perms = set(compress(policy.PERMISSION_FIELDS, values))
+            for field in policy.PERMISSION_FIELDS:
+                setattr(policy, field, field in perms)
+            policy.save()
+
+            for label, required, func in requests:
+                with self.subTest(perms=perms, request=label):
+                    # Start with exactly one RRset
+                    domain.rrset_set.all().delete()
+                    rrset = domain.rrset_set.create(**existing)
+                    rrset.records.create(content="4.3.2.1")
+
+                    if required <= perms:
+                        with self.assertRequests(
+                            self.requests_desec_rr_sets_update(name=domain.name)
+                        ):
+                            response = func()
+                        self.assertTrue(status.is_success(response.status_code))
+                    else:
+                        response = func()
+                        self.assertStatus(response, status.HTTP_403_FORBIDDEN)
+                        # Nothing has changed, not even in part
+                        self.assertEqual(
+                            list(
+                                domain.rrset_set.values_list(
+                                    "subname", "records__content"
+                                )
+                            ),
+                            [("existing", "4.3.2.1")],
+                        )
 
     def test_bulk_rrsets_policies(self):
         domain = self.my_empty_domain

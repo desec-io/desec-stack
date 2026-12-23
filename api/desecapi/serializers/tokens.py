@@ -90,6 +90,8 @@ class DomainSlugRelatedField(serializers.SlugRelatedField):
 
 class TokenDomainPolicySerializer(serializers.ModelSerializer):
     domain = DomainSlugRelatedField(allow_null=True, slug_field="name")
+    # Shorthand for all permissions
+    perm_write = serializers.BooleanField(required=False)
 
     class Meta:
         model = models.TokenDomainPolicy
@@ -98,12 +100,36 @@ class TokenDomainPolicySerializer(serializers.ModelSerializer):
             "domain",
             "subname",
             "type",
+            "perm_create",
+            "perm_update",
+            "perm_delete",
             "perm_write",
         )
         extra_kwargs = {
             "subname": {"required": True},
             "type": {"required": True},
         }
+
+    def validate(self, attrs):
+        # Without specific permissions, perm_write sets all of them (via the model property). Otherwise, the specific
+        # permissions are decisive, and perm_write (if given) must be consistent with the outcome.
+        fields = self.Meta.model.PERMISSION_FIELDS
+        if "perm_write" in attrs and any(field in attrs for field in fields):
+            perm_write = attrs.pop("perm_write")
+            if perm_write != all(
+                attrs.get(field, getattr(self.instance, field, False))
+                for field in fields
+            ):
+                raise serializers.ValidationError(
+                    {
+                        "perm_write": [
+                            "Must be true if and only if all of perm_create, perm_update, and perm_delete are true."
+                            " (Omit this field when setting specific permissions.)"
+                        ]
+                    },
+                    code="inconsistent",
+                )
+        return attrs
 
     def to_internal_value(self, data):
         return {

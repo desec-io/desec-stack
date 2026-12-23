@@ -403,7 +403,8 @@ Deleting a Domain
 
 To delete a domain, send a ``DELETE`` request to the endpoint representing the
 domain. This operation requires the ``perm_delete_domain`` permission on the
-token, and no conflicting token scoping policies.
+token, and no token scoping policies that deny deletion of RRsets in the domain
+(``perm_delete``).
 
 Upon success or if the domain did not exist in your account, the response
 status code is ``204 No Content``.

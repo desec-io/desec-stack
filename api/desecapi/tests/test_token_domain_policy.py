@@ -1,3 +1,6 @@
+from contextlib import nullcontext
+
+from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.db.utils import IntegrityError, ProgrammingError
 from rest_framework import status
@@ -47,7 +50,12 @@ class TokenDomainPolicyClient(APIClient):
 
 class TokenDomainPolicyTestCase(DomainOwnerTestCase):
     client_class = TokenDomainPolicyClient
-    default_data = dict(perm_write=False)
+    default_data = dict(
+        perm_create=False, perm_update=False, perm_delete=False, perm_write=False
+    )
+    write_data = dict(
+        perm_create=True, perm_update=True, perm_delete=True, perm_write=True
+    )
 
     def setUp(self):
         super().setUp()
@@ -153,7 +161,7 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
         )
         self.assertStatus(response, status.HTTP_200_OK)
         self.assertEqual(
-            response.data, self.default_data | data | {"id": default_policy_id}
+            response.data, self.write_data | data | {"id": default_policy_id}
         )
 
         # Inspection of other tokens forbidden
@@ -254,7 +262,7 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
         )
         self.assertStatus(response, status.HTTP_200_OK)
         self.assertEqual(
-            response.data, self.default_data | data | {"id": default_policy_id}
+            response.data, self.write_data | data | {"id": default_policy_id}
         )
 
         ## Non-existing policy gives 404
@@ -323,14 +331,14 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
             data=data,
         )
         self.assertStatus(response, status.HTTP_200_OK)
-        self.assertEqual(response.data, self.default_data | data | {"id": policy_id})
+        self.assertEqual(response.data, self.write_data | data | {"id": policy_id})
 
         ## verify modification
         response = self.client.get_policy(
             self.token, using=self.token_manage, policy_id=policy_id
         )
         self.assertStatus(response, status.HTTP_200_OK)
-        self.assertEqual(response.data, self.default_data | data | {"id": policy_id})
+        self.assertEqual(response.data, self.write_data | data | {"id": policy_id})
 
         ## verify that the default policy can't be changed to a non-default policy
         with transaction.atomic():
@@ -359,8 +367,8 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
                 "domain": None,
                 "subname": None,
                 "type": None,
-                "perm_write": True,
             }
+            | self.write_data
             | data,
         )
 
@@ -463,6 +471,9 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
                     self.assertStatus(response, status.HTTP_403_FORBIDDEN)
 
     def test_dyndns_permission(self):
+        def all_perms(value):
+            return dict.fromkeys(models.TokenDomainPolicy.PERMISSION_FIELDS, value)
+
         def _perform_request(**kwargs):
             return self.client.get(
                 self.reverse("v1:dyndns12update"),
@@ -507,16 +518,16 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
         assert_allowed(myipv4="", myipv6="preserve")  # just IPv4
 
         # A + AAAA permission
-        qs.filter(domain=self.my_domains[1], type="AAAA").update(perm_write=True)
+        qs.filter(domain=self.my_domains[1], type="AAAA").update(**all_perms(True))
         assert_allowed(myipv4="")  # empty IPv4 and delete IPv6
 
         # Only AAAA permission
-        qs.filter(domain=self.my_domains[1], type="A").update(perm_write=False)
+        qs.filter(domain=self.my_domains[1], type="A").update(**all_perms(False))
         assert_forbidden(myipv4="")
         assert_allowed(myipv4="preserve", myipv6="")  # just IPv6
 
         # Update default policy to allow, but A deny policy overrides
-        qs.filter(domain__isnull=True).update(perm_write=True)
+        qs.filter(domain__isnull=True).update(**all_perms(True))
         assert_forbidden(myipv4="")
         assert_allowed(myipv4="preserve", myipv6="")  # just IPv6
 
@@ -531,6 +542,150 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
         # No policy
         qs.filter().delete()
         assert_allowed(myipv4="", myipv6="")
+
+    def test_dyndns_granular_permission(self):
+        domain = self.my_domains[1]
+
+        def assert_update(ip, expected_status):
+            cm = (
+                self.assertRequests(self.requests_desec_rr_sets_update(domain.name))
+                if expected_status == status.HTTP_200_OK
+                else nullcontext()
+            )
+            with cm:
+                response = self.client.get(
+                    self.reverse("v1:dyndns12update"),
+                    {
+                        "username": domain.name,
+                        "password": self.token.plain,
+                        "myipv4": ip,
+                        "myipv6": "preserve",
+                    },
+                )
+            self.assertStatus(response, expected_status)
+
+        qs = self.token.tokendomainpolicy_set
+        policy = qs.create(domain=None, subname=None, type=None, perm_update=True)
+        policy.refresh_from_db()  # token_user is set by trigger
+        domain.rrset_set.filter(subname="", type="A").delete()
+
+        assert_update("1.2.3.4", status.HTTP_403_FORBIDDEN)  # create
+
+        policy.perm_create = True
+        policy.save()
+        assert_update("1.2.3.4", status.HTTP_200_OK)  # create
+        assert_update("1.2.3.5", status.HTTP_200_OK)  # update
+        assert_update("", status.HTTP_403_FORBIDDEN)  # delete
+
+        policy.perm_update = False
+        policy.save()
+        assert_update("1.2.3.6", status.HTTP_403_FORBIDDEN)  # update
+
+        policy.perm_delete = True
+        policy.save()
+        assert_update("", status.HTTP_200_OK)  # delete
+
+    def test_perm_write_shorthand(self):
+        def fields(**kwargs):
+            return dict(self.default_data, **kwargs)
+
+        scope = {"domain": None, "subname": None, "type": None}
+        response = self.client.create_policy(
+            self.token, using=self.token_manage, data=scope | {"perm_create": True}
+        )
+        self.assertStatus(response, status.HTTP_201_CREATED)
+        policy_id = response.data["id"]
+        self.assertEqual(
+            response.data, scope | fields(perm_create=True) | {"id": policy_id}
+        )
+
+        for data, expected in [
+            # perm_write alone sets everything
+            ({"perm_write": True}, self.write_data),
+            ({"perm_write": False}, self.default_data),
+            # Revoking also works when only some permissions are granted
+            ({"perm_update": True}, fields(perm_update=True)),
+            ({"perm_write": False}, self.default_data),
+            # Setting all permissions individually turns on perm_write
+            ({"perm_create": True, "perm_update": True}, None),
+            ({"perm_delete": True}, self.write_data),
+            ({"perm_delete": False}, fields(perm_create=True, perm_update=True)),
+            # Round trip (redundant, but consistent)
+            (
+                fields(perm_create=True, perm_update=True),
+                fields(perm_create=True, perm_update=True),
+            ),
+            ({"perm_delete": True, "perm_write": True}, self.write_data),
+        ]:
+            with self.subTest(data=data):
+                response = self.client.patch_policy(
+                    self.token, using=self.token_manage, policy_id=policy_id, data=data
+                )
+                self.assertStatus(response, status.HTTP_200_OK)
+                if expected is not None:
+                    self.assertEqual(
+                        response.data, scope | expected | {"id": policy_id}
+                    )
+
+        # Contradictions are rejected and have no effect
+        for data in [
+            {"perm_write": False, "perm_delete": True},
+            {"perm_write": True, "perm_delete": False},
+            {"perm_write": True, "perm_create": False},
+        ]:
+            with self.subTest(data=data):
+                response = self.client.patch_policy(
+                    self.token, using=self.token_manage, policy_id=policy_id, data=data
+                )
+                self.assertStatus(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data["perm_write"][0].code, "inconsistent")
+                policy = self.token.tokendomainpolicy_set.get(pk=policy_id)
+                self.assertTrue(policy.perm_write)
+
+        response = self.client.create_policy(
+            self.token,
+            using=self.token_manage,
+            data={
+                "domain": self.my_domains[0].name,
+                "subname": None,
+                "type": None,
+                "perm_write": True,
+                "perm_create": True,
+            },
+        )
+        self.assertStatus(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["perm_write"][0].code, "inconsistent")
+
+    def test_auto_policy_granular_default_policy(self):
+        self.token.auto_policy = True
+        self.token.save()
+        default_policy = self.token.get_policy()
+
+        for field in models.TokenDomainPolicy.PERMISSION_FIELDS:
+            with self.subTest(field=field):
+                # Can't relax default policy
+                response = self.client.patch_policy(
+                    self.token,
+                    using=self.token_manage,
+                    policy_id=default_policy.id,
+                    data={field: True},
+                )
+                self.assertStatus(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    response.data,
+                    {
+                        field: [
+                            "Must be false when auto_policy is in effect for the token."
+                        ]
+                    },
+                )
+
+                # Can't set auto_policy when default policy is partially permissive
+                self.other_token.tokendomainpolicy_set.all().delete()
+                self.other_token.tokendomainpolicy_set.create(**{field: True})
+                self.other_token.auto_policy = True
+                with self.assertRaises(ValidationError):
+                    self.other_token.save()
 
     def test_domain_owner_consistency(self):
         models.TokenDomainPolicy(

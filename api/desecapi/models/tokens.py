@@ -177,10 +177,10 @@ class Token(ExportModelOperationsMixin("Token"), rest_framework.authtoken.models
 
     def can_safely_delete_domain(self, domain):
         forbidden = (
-            # Check if token is explicitly prohibited from writing some RRsets in this domain
+            # Check if token is explicitly prohibited from deleting some RRsets in this domain
             # (priority order 1-4, see /docs/auth/tokens.rst#token-scoping-policies)
             self.tokendomainpolicy_set.filter(domain=domain)
-            .filter(perm_write=False)
+            .filter(perm_delete=False)
             .exists()
             or
             # Check that the token has no permissive default policy for this domain
@@ -189,14 +189,14 @@ class Token(ExportModelOperationsMixin("Token"), rest_framework.authtoken.models
                 not self.tokendomainpolicy_set.filter(
                     domain=domain, subname=None, type=None
                 )
-                .filter(perm_write=True)
+                .filter(perm_delete=True)
                 .exists()
                 # Fall-through. Uses a conservative approximation and does not account for
                 # permissive policies of priority order 1, 2, 3 shadowing restrictive policies
                 # of priority order 5, 6, 7, respectively. For details, see
                 # https://github.com/desec-io/desec-stack/pull/990#discussion_r1864977009.
                 and self.tokendomainpolicy_set.filter(domain=None)
-                .filter(perm_write=False)
+                .filter(perm_delete=False)
                 .exists()
             )
         )
@@ -215,7 +215,7 @@ class Token(ExportModelOperationsMixin("Token"), rest_framework.authtoken.models
         if not self.auto_policy:
             return
         default_policy = self.get_policy()
-        if default_policy and default_policy.perm_write:
+        if default_policy and default_policy.granted_permissions:
             raise ValidationError(
                 {"auto_policy": ["Auto policy requires a restrictive default policy."]}
             )
@@ -231,6 +231,8 @@ class Token(ExportModelOperationsMixin("Token"), rest_framework.authtoken.models
 
 
 class TokenDomainPolicy(ExportModelOperationsMixin("TokenDomainPolicy"), models.Model):
+    PERMISSION_FIELDS = ("perm_create", "perm_update", "perm_delete")
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     token = models.ForeignKey(Token, on_delete=models.CASCADE)
     domain = models.ForeignKey("Domain", on_delete=models.CASCADE, null=True)
@@ -243,7 +245,9 @@ class TokenDomainPolicy(ExportModelOperationsMixin("TokenDomainPolicy"), models.
     type = models.CharField(
         max_length=10, null=True, validators=RRset.type.field._validators
     )
-    perm_write = models.BooleanField(default=False)
+    perm_create = models.BooleanField(default=False)
+    perm_update = models.BooleanField(default=False)
+    perm_delete = models.BooleanField(default=False)
     # Token user, filled via trigger. Used by compound FK constraints to tie domain.owner to token.user (see migration).
     token_user = models.ForeignKey(
         "User", on_delete=models.CASCADE, db_constraint=False, related_name="+"
@@ -317,6 +321,22 @@ class TokenDomainPolicy(ExportModelOperationsMixin("TokenDomainPolicy"), models.
         ]
 
     @property
+    def granted_permissions(self):
+        return [field for field in self.PERMISSION_FIELDS if getattr(self, field)]
+
+    @property
+    def perm_write(self):
+        """
+        Shorthand for the conjunction of all permissions; setting it sets all of them.
+        """
+        return all(getattr(self, field) for field in self.PERMISSION_FIELDS)
+
+    @perm_write.setter
+    def perm_write(self, value):
+        for field in self.PERMISSION_FIELDS:
+            setattr(self, field, value)
+
+    @property
     def is_default_policy(self):
         default_policy = self.token.get_policy()
         return default_policy is not None and self.pk == default_policy.pk
@@ -348,12 +368,14 @@ class TokenDomainPolicy(ExportModelOperationsMixin("TokenDomainPolicy"), models.
                     }
                 )
             # Can't relax default policy if auto_policy is in effect
-            if self.perm_write and self.is_default_policy and self.token.auto_policy:
+            granted = self.granted_permissions
+            if granted and self.is_default_policy and self.token.auto_policy:
                 raise ValidationError(
                     {
-                        "perm_write": [
+                        field: [
                             "Must be false when auto_policy is in effect for the token."
                         ]
+                        for field in (["perm_write"] if self.perm_write else granted)
                     }
                 )
 
