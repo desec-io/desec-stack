@@ -8,8 +8,8 @@ import CrudListTokenPolicy from './CrudListTokenPolicy.vue';
 
 const TOKEN = {id: 'e1e1e1e1-0000-0000-0000-000000000001', name: 'acme', mfa: null, auto_policy: false};
 const SESSION_TOKEN = {...TOKEN, id: 'e1e1e1e1-0000-0000-0000-000000000002', mfa: false};
-const DEFAULT_POLICY = {id: 'p0', domain: null, subname: null, type: null, perm_write: false};
-const DOMAIN_POLICY = {id: 'p1', domain: 'example.com', subname: 'www', type: 'A', perm_write: true};
+const DEFAULT_POLICY = {id: 'p0', domain: null, subname: null, type: null, perm_create: false, perm_update: false, perm_delete: false, perm_write: false};
+const DOMAIN_POLICY = {id: 'p1', domain: 'example.com', subname: 'www', type: 'A', perm_create: true, perm_update: true, perm_delete: true, perm_write: true};
 
 async function mount({
   token = TOKEN,
@@ -99,26 +99,33 @@ describe('CrudListTokenPolicy', () => {
     expect(wrapper.vm.createDialogItem).toEqual({domain: null, subname: null, type: null, perm_write: false});
   });
 
-  it('updates perm_write through a PATCH, without derived fields', async () => {
+  it('updates specific permissions through a PATCH, without derived fields', async () => {
     const {wrapper} = await mount();
     const item = wrapper.vm.rows.find(p => p.id === 'p1');
     expect(item.is_default).toBe(false);  // derived for sorting
-    item.perm_write = false;
-    const patch = vi.spyOn(HTTP, 'patch').mockResolvedValue({status: 200, data: {...DOMAIN_POLICY, perm_write: false}});
+    item.perm_delete = false;
+    // Record a copy of the payload, as the row is updated from the response later.
+    const patch = vi.fn();
+    vi.spyOn(HTTP, 'patch').mockImplementation(async (url, payload) => {
+      patch(url, {...payload});
+      return {status: 200, data: {...DOMAIN_POLICY, perm_delete: false, perm_write: false}};
+    });
 
     await wrapper.vm.save(item);
     await flushPromises();
 
     expect(patch).toHaveBeenCalledWith(
         `auth/tokens/${TOKEN.id}/policies/rrsets/p1/`,
-        {id: 'p1', domain: 'example.com', subname: 'www', type: 'A', perm_write: false},
+        {id: 'p1', domain: 'example.com', subname: 'www', type: 'A', perm_create: true, perm_update: true, perm_delete: false},
     );
   });
 
   it('keeps the default policy restrictive while automatic policies are enabled', async () => {
     const {wrapper} = await mount({token: {...TOKEN, auto_policy: true}});
-    expect(wrapper.vm.columns.perm_write.disabled(DEFAULT_POLICY)).toBe(true);
-    expect(wrapper.vm.columns.perm_write.disabled(DOMAIN_POLICY)).toBe(false);
+    for (const field of ['perm_create', 'perm_update', 'perm_delete']) {
+      expect(wrapper.vm.columns[field].disabled(DEFAULT_POLICY)).toBe(true);
+      expect(wrapper.vm.columns[field].disabled(DOMAIN_POLICY)).toBe(false);
+    }
 
     // With other policies present, the default one cannot be deleted; the others can.
     expect(wrapper.vm.texts.destroyWarning(DEFAULT_POLICY)).toContain('delete those first');

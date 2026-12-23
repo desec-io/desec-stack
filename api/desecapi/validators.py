@@ -4,7 +4,11 @@ from rest_framework import exceptions, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.validators import UniqueTogetherValidator, qs_exists, qs_filter
 
-from desecapi.permissions import TokenHasRRsetPermission
+from desecapi.permissions import (
+    TokenCanCreateRRset,
+    TokenCanDeleteRRset,
+    TokenCanUpdateRRset,
+)
 
 
 def qs_exclude(queryset, **kwargs):
@@ -63,10 +67,20 @@ class ExclusionConstraintValidator(UniqueTogetherValidator):
 
 class PermissionValidator:
     """
-    Validator that checks write permission for an RRset.
+    Validator that checks create, update, or delete permission for an RRset, depending on the effect of the request.
     """
 
     requires_context = True
+
+    @staticmethod
+    def _get_permission(attrs, serializer):
+        # Empty records mean deletion. This includes RRsets that don't exist: although that is a no-op, deletion is
+        # what the request asks for, and whether it is allowed should not depend on the RRset's existence.
+        if attrs.get("records") == []:
+            return TokenCanDeleteRRset()
+        if serializer.instance is None:
+            return TokenCanCreateRRset()
+        return TokenCanUpdateRRset()
 
     def __call__(self, attrs, serializer):
         # On the RRsetDetail apex endpoint, subname is not in attrs
@@ -87,7 +101,7 @@ class PermissionValidator:
         rrset = serializer.Meta.model(
             domain=serializer.domain, subname=subname, type=type_
         )
-        permission = TokenHasRRsetPermission()
+        permission = self._get_permission(attrs, serializer)
         if not permission.has_object_permission(
             serializer.context.get("request"), None, rrset
         ):

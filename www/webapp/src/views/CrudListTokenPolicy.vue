@@ -35,6 +35,18 @@ export default {
       }
       return false;
     };
+    const permissionColumn = (field, text) => ({
+      name: `item.${field}`,
+      text,
+      align: 'left',
+      sortable: true,
+      value: field,
+      readonly: false,
+      datatype: GenericSwitchbox.name,
+      searchable: false,
+      // While automatic policies are in effect, the default policy must stay restrictive.
+      disabled: item => isDefaultPolicy(item) && self.token?.auto_policy,
+    });
     const docs = '<a href="https://desec.readthedocs.io/en/latest/auth/tokens.html#token-scoping-policies" target="_blank">documentation</a>';
     return {
       creatable: true,
@@ -57,7 +69,7 @@ export default {
           const name = self.token
               ? (self.token.name || `token ${self.token.id.slice(0, 8)}`)
               : 'this token';
-          let text = `Scoping policies decide which record sets the token <code>${name}</code> may write. `
+          let text = `Scoping policies decide which record sets the token <code>${name}</code> may create, update, and delete. `
               + `If several policies match a record set, the most specific one applies: a matching domain outweighs `
               + `a matching subname, which outweighs a matching type. The <b>default policy</b> (empty scope) applies `
               + `to all record sets not covered by more specific policies. `
@@ -157,18 +169,9 @@ export default {
           disabled: () => !self.hasDefaultPolicy,  // the first policy must be the default policy
           fieldProps: () => ({placeholder: 'any type'}),
         },
-        perm_write: {
-          name: 'item.perm_write',
-          text: 'Can write',
-          align: 'left',
-          sortable: true,
-          value: 'perm_write',
-          readonly: false,
-          datatype: GenericSwitchbox.name,
-          searchable: false,
-          // While automatic policies are in effect, the default policy must stay restrictive.
-          disabled: item => isDefaultPolicy(item) && self.token?.auto_policy,
-        },
+        perm_create: permissionColumn('perm_create', 'Can create'),
+        perm_update: permissionColumn('perm_update', 'Can update'),
+        perm_delete: permissionColumn('perm_delete', 'Can delete'),
       },
       paths: {
         list: 'auth/tokens/::{token_id}/policies/rrsets/',
@@ -176,7 +179,7 @@ export default {
         delete: 'auth/tokens/::{token_id}/policies/rrsets/:{id}/',
         update: 'auth/tokens/::{token_id}/policies/rrsets/:{id}/',
       },
-      itemDefaults: () => ({domain: null, subname: null, type: null, perm_write: false}),
+      itemDefaults: () => ({domain: null, subname: null, type: null, perm_create: false, perm_update: false, perm_delete: false}),
       // Default policy on top (descending: is_default is true there)
       sortBy: [{key: 'is_default', order: 'desc'}],
       itemIsReadOnly: () => (
@@ -213,6 +216,7 @@ export default {
           }
         }
         delete item.is_default;  // derived, not part of the API
+        delete item.perm_write;  // shorthand for all permissions; would conflict with changes to specific ones
       },
     }
   },

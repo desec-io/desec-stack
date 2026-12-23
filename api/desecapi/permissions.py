@@ -108,17 +108,42 @@ class IsDomainOwner(permissions.BasePermission):
 
 class TokenHasRRsetPermission(permissions.BasePermission):
     """
-    Permission to check whether a token authorizes writing the view's RRset.
+    Base class for checking whether a token authorizes certain write operations on an RRset. Access is granted if the
+    applicable token policy has at least one of the permissions listed in `policy_fields`.
     """
 
     code = "forbidden"
     message = "Insufficient token permissions."
+    policy_fields = ()
 
     def has_object_permission(self, request, view, obj):
         policy = request.auth.get_policy(obj)
 
         # Pass if there's no policy, otherwise return the permission
-        return (policy is None) or policy.perm_write
+        return (policy is None) or any(
+            getattr(policy, field) for field in self.policy_fields
+        )
+
+
+class TokenCanCreateRRset(TokenHasRRsetPermission):
+    policy_fields = ("perm_create",)
+
+
+class TokenCanUpdateRRset(TokenHasRRsetPermission):
+    policy_fields = ("perm_update",)
+
+
+class TokenCanDeleteRRset(TokenHasRRsetPermission):
+    policy_fields = ("perm_delete",)
+
+
+class TokenCanUpdateOrDeleteRRset(TokenHasRRsetPermission):
+    """
+    For requests that address an existing RRset, but whose payload determines whether it is updated or deleted. The
+    specific permission is then checked during validation (see PermissionValidator).
+    """
+
+    policy_fields = ("perm_update", "perm_delete")
 
 
 class AuthTokenCorrespondsToViewToken(permissions.BasePermission):
