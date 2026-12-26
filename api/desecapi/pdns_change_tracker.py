@@ -161,6 +161,7 @@ class PDNSChangeTracker:
         self._rr_set_additions = {}
         self._rr_set_modifications = {}
         self._rr_set_deletions = {}
+        self.has_changes = False
         self.transaction = None
 
     @classmethod
@@ -205,9 +206,11 @@ class PDNSChangeTracker:
         self._rr_set_additions = {}
         self._rr_set_modifications = {}
         self._rr_set_deletions = {}
+        self.has_changes = False
         self._manage_signals("connect")
         self.transaction = atomic()
         self.transaction.__enter__()
+        return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         PDNSChangeTracker._active_change_trackers -= 1
@@ -235,6 +238,7 @@ class PDNSChangeTracker:
                 raise exc from e
 
         self.transaction.__exit__(None, None, None)
+        self.has_changes = bool(changes)
 
         for name in axfr_required:
             pdns.axfr_to_master(name)

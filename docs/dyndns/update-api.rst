@@ -191,8 +191,9 @@ the general parameters. All hostnames must belong to the same domain.
 
 Update Response
 ```````````````
-If successful, the server will return a response with status ``200 OK`` and
-``good`` as the body (as per the dyndns2 protocol specification). For error
+If successful, the server will return a response with status ``200 OK`` and a
+body of either ``good`` (records were changed) or ``nochg`` (the records already
+had the requested values), as per the dyndns2 protocol specification. For error
 status codes, see above.
 
 dynDNS updates are subject to rate limiting.  For details, see
