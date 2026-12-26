@@ -76,6 +76,25 @@ class DynDNS12UpdateTest(DynDomainOwnerTestCase):
         self.assertEqual(response.data, "good")
         self.assertIP(ipv4="127.0.0.1")
 
+    def test_unchanged_records_return_nochg(self):
+        def update(expect_update, **params):
+            response = self.assertDynDNS12Update(
+                self.my_domain.name, expect_update=expect_update, **params
+            )
+            self.assertStatus(response, status.HTTP_200_OK)
+            self.assertEqual(response.content_type, "text/plain")
+            return response.data
+
+        self.assertEqual(update(True, myip="10.1.2.3"), "good")
+        self.assertEqual(update(False, myip="10.1.2.3"), "nochg")
+        self.assertEqual(update(False, myip="preserve"), "nochg")
+        self.assertEqual(update(True, myip="10.3.2.1"), "good")
+        self.assertIP(ipv4="10.3.2.1")
+
+        # Removing the records is a change, removing them again is not
+        self.assertEqual(update(True, myip=""), "good")
+        self.assertEqual(update(False, myip=""), "nochg")
+
     def test_ddclient_dyndns1_v4_success(self):
         # /nic/dyndns?action=edit&started=1&hostname=YES&host_id=foobar.dedyn.io&myip=10.1.2.3
         with self.assertRequests(
@@ -344,7 +363,7 @@ class DynDNS12UpdateTest(DynDomainOwnerTestCase):
 
         # Prefix of all zeros: the address is kept, so nothing changes
         response = self.assertDynDNS12NoUpdate(hostname=qname, myipv4="", myipv6="::/0")
-        self.assertEqual(response.data, "good")
+        self.assertEqual(response.data, "nochg")
         self.assertIP(ipv6="2a02:8109:9283:8800::f12:7233", subname="foo")
 
         response = self.assertDynDNS12Update(hostname=qname, myipv4="", myipv6="::/64")
