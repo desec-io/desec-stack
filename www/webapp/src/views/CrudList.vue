@@ -368,7 +368,7 @@
 </template>
 
 <script>
-import { HTTP, withWorking, digestError } from '@/utils';
+import { HTTP, withWorking, digestError, flattenErrors } from '@/utils';
 import RRSetType from '@/components/Field/RRSetType.vue';
 import TimeAgo from '@/components/Field/TimeAgo.vue';
 import GenericCheckbox from '@/components/Field/GenericCheckbox.vue';
@@ -874,7 +874,7 @@ export default {
         if (this.createDialog && this.columns[c] !== undefined) {
           this.columns[c].createErrors = errors[c];
         } else {
-          this.errors.push(...errors[c]);
+          this.errors.push(...flattenErrors(errors[c]));
           this.createDialogError = this.createDialog;
           this.destroyDialogError = this.destroyDialog;
           this.snackbar = !this.createDialog && !this.destroyDialog;

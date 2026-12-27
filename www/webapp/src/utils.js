@@ -114,6 +114,23 @@ export async function digestError(error, component) {
 }
 
 /**
+ * Collects the messages of a (possibly nested) API validation error. Lists
+ * report errors by item, like `{"0": ["Must be a network address."]}`.
+ *
+ * @param {string|Array|object} errors
+ * @returns {string[]}
+ */
+export function flattenErrors(errors) {
+  if (errors === null || errors === undefined) {
+    return [];
+  }
+  if (typeof errors === 'object') {
+    return Object.values(errors).flatMap(flattenErrors);
+  }
+  return [String(errors)];
+}
+
+/**
  * How far below the top of the window an anchor target should end up: the app
  * bar is fixed, and would cover it otherwise.
  */

@@ -7,7 +7,7 @@
                 v-for="(item, index) in inputValue"
                 :key="index"
                 :content="item"
-                :error-messages="errorMessages[index] ? errorMessages[index].content : []"
+                :error-messages="itemErrors(index)"
                 :hide-label="index > 0"
                 :append-icon="inputValue.length > 1 ? mdiClose : ''"
                 :density="index > 0 ? 'compact' : 'default'"
@@ -22,6 +22,11 @@
         />
       </table>
     </div>
+    <v-messages
+            class="record-list-errors text-error my-1"
+            :active="listErrors.length > 0"
+            :messages="listErrors"
+    />
     <v-btn
             @click="addHandler"
             class="px-0 text-none"
@@ -54,6 +59,7 @@ import RecordSVCB from './RecordSVCB.vue';
 import RecordTLSA from './RecordTLSA.vue';
 import RecordTXT from './RecordTXT.vue';
 import RecordSubnet from './RecordSubnet.vue';
+import {flattenErrors} from '@/utils';
 import {mdiClose, mdiPlus} from "@mdi/js";
 
 export default {
@@ -81,8 +87,9 @@ export default {
     RecordSubnet,
   },
   props: {
+    // As reported by the API: errors by item index (array or object), or messages about the list as a whole
     errorMessages: {
-      type: Array,
+      type: [Array, Object],
       default: () => [],
     },
     disabled: {
@@ -158,8 +165,21 @@ export default {
     inputValue() {
       return this.modelValue ?? this.value;
     },
+    listErrors() {
+      // Everything that is not shown at one of the items
+      return Object.entries(this.errorMessages)
+          .filter(([key, error]) => !this.isItemError(key, error))
+          .flatMap(([, error]) => flattenErrors(error));
+    },
   },
   methods: {
+    isItemError(key, error) {
+      return typeof error === 'object' && Number(key) < this.inputValue.length;
+    },
+    itemErrors(index) {
+      const error = this.errorMessages[index];
+      return this.isItemError(index, error) ? flattenErrors(error) : [];
+    },
     updateContent(index, value) {
       const updated = [].concat(this.inputValue);
       updated.splice(index, 1, value);
