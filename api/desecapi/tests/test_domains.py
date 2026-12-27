@@ -347,6 +347,20 @@ class DomainOwnerTestCase1(DomainOwnerTestCase):
                 ],
                 False,
             ),
+            # Domain deletion requires permission to delete (only)
+            ([dict(domain=None, subname=None, type=None, perm_delete=True)], True),
+            (
+                [
+                    dict(
+                        domain=None,
+                        subname=None,
+                        type=None,
+                        perm_create=True,
+                        perm_update=True,
+                    )
+                ],
+                False,
+            ),
         ]
         for policies, permitted in policy_sets:
             for policy in policies:

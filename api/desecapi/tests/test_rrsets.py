@@ -2,7 +2,7 @@ import re
 from base64 import b64encode
 from contextlib import nullcontext
 from ipaddress import IPv4Network
-from itertools import product
+from itertools import compress, product
 from math import ceil, floor
 
 from django.conf import settings
@@ -1663,6 +1663,64 @@ class AuthenticatedRRSetTestCase(AuthenticatedRRSetBaseTestCase):
                     },
                 ],
             )
+
+    def test_token_domain_policy_granular_permissions(self):
+        domain = self.my_empty_domain
+        policy = self.token.tokendomainpolicy_set.create(
+            domain=None, subname=None, type=None
+        )
+        policy.refresh_from_db()  # token_user is set by trigger
+        existing = {"subname": "existing", "type": "A", "ttl": 3600}
+        new = {"subname": "new", "type": "A", "ttl": 3600}
+        content = {"records": ["1.2.3.4"]}
+        empty = {"records": []}
+
+        client, name = self.client, domain.name
+        args = (name, "existing", "A")
+        create, update, delete = (
+            {field} for field in ("perm_create", "perm_update", "perm_delete")
+        )
+        requests = [
+            ("POST", create, lambda: client.post_rr_set(name, **new, **content)),
+            ("PATCH", update, lambda: client.patch_rr_set(*args, content)),
+            ("PATCH ttl", update, lambda: client.patch_rr_set(*args, {"ttl": 3601})),
+            ("PUT", update, lambda: client.put_rr_set(*args, existing | content)),
+            ("PATCH empty", delete, lambda: client.patch_rr_set(*args, empty)),
+            ("PUT empty", delete, lambda: client.put_rr_set(*args, existing | empty)),
+            ("DELETE", delete, lambda: client.delete_rr_set(*args)),
+        ]
+
+        for values in product([False, True], repeat=len(policy.PERMISSION_FIELDS)):
+            perms = set(compress(policy.PERMISSION_FIELDS, values))
+            for field in policy.PERMISSION_FIELDS:
+                setattr(policy, field, field in perms)
+            policy.save()
+
+            for label, required, func in requests:
+                with self.subTest(perms=perms, request=label):
+                    # Start with exactly one RRset
+                    domain.rrset_set.all().delete()
+                    rrset = domain.rrset_set.create(**existing)
+                    rrset.records.create(content="4.3.2.1")
+
+                    if required <= perms:
+                        with self.assertRequests(
+                            self.requests_desec_rr_sets_update(name=domain.name)
+                        ):
+                            response = func()
+                        self.assertTrue(status.is_success(response.status_code))
+                    else:
+                        response = func()
+                        self.assertStatus(response, status.HTTP_403_FORBIDDEN)
+                        # Nothing has changed, not even in part
+                        self.assertEqual(
+                            list(
+                                domain.rrset_set.values_list(
+                                    "subname", "records__content"
+                                )
+                            ),
+                            [("existing", "4.3.2.1")],
+                        )
 
     def test_rrsets_policies(self):
         domain = self.my_empty_domain

@@ -76,8 +76,10 @@ class RRsetDetail(
     @property
     def permission_classes(self):
         ret = list(super().permission_classes)
-        if self.request.method not in SAFE_METHODS:
-            ret.append(permissions.TokenHasRRsetPermission)
+        if self.request.method == "DELETE":
+            ret.append(permissions.TokenCanDeleteRRset)
+        elif self.request.method not in SAFE_METHODS:
+            ret.append(permissions.TokenCanUpdateOrDeleteRRset)
         return ret
 
     def get_object(self):

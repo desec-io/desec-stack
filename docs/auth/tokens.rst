@@ -368,7 +368,8 @@ all domains in the account).  This is because essentially the same information
 is also available through the DNS.  Note that the API in addition exposes some
 metadata, such as the RRset's ``created`` or ``touched`` timestamps.
 
-Write permissions can be configured on a per-RRset basis. When attempting to
+Permissions for creating, updating, and deleting RRsets can be granted
+separately, on a per-RRset basis. When attempting to
 manipulate an RRset, the applicable policy is identified by matching the RRset
 against existing policies in the following order:
 
@@ -430,7 +431,10 @@ A JSON object representing a token policy has the following structure::
         "domain": "example.com",
         "subname": null,
         "type": null,
-        "perm_write": true
+        "perm_create": true,
+        "perm_update": true,
+        "perm_delete": false,
+        "perm_write": false
     }
 
 Field details:
@@ -460,14 +464,42 @@ Field details:
 
     Record type to which the policy applies.  ``null`` for the default policy.
 
+``perm_create``, ``perm_update``, ``perm_delete``
+    :Access mode: read, write
+    :Type: boolean
+
+    Indicate permission to create, update, or delete the RRset specified by
+    (``domain``, ``subname``, ``type``) when using the :ref:`general RRset
+    management <manage-rrsets>` or :ref:`dynDNS <update-api>` interface.  Each
+    defaults to ``false``.
+
+    What counts is the effect on the RRset, not the HTTP method:
+
+    - *create*: writing records to an RRset that does not exist yet;
+    - *update*: changing the records or TTL of an existing RRset.  Note that
+      this allows replacing or removing individual records, as long as at
+      least one record remains;
+    - *delete*: removing the RRset as a whole, by using ``DELETE`` or by
+      setting ``records`` to an empty list (even if the RRset does not exist).
+
+    If a bulk request contains an operation that is not permitted, the request
+    is rejected as a whole.
+
+    :ref:`Deleting a domain <deleting-a-domain>` is not possible if a policy
+    denies ``perm_delete`` for some of its RRsets.
+
 ``perm_write``
     :Access mode: read, write
     :Type: boolean
 
-    Indicates write permission for the RRset specified by (``domain``,
-    ``subname``, ``type``) when using the :ref:`general RRset management
-    <manage-rrsets>` or :ref:`dynDNS <update-api>` interface.  Defaults to
-    ``false``.
+    Shorthand for ``perm_create``, ``perm_update``, and ``perm_delete``.  When
+    read, it is ``true`` if all three are ``true``, and ``false`` otherwise.
+    When written, all three are set to the given value.
+
+    We recommend not to combine this field with the specific ones in the same
+    request.  If they are combined, the specific fields are decisive, and the
+    request is rejected if ``perm_write`` contradicts the resulting
+    permissions.
 
 
 Token Policy Management
@@ -494,8 +526,8 @@ To create the default policy, send a ``POST`` request like::
         --header "Content-Type: application/json" --data \
         '{"domain": null, "subname": null, "type": null}'
 
-This will create a default policy.  If the ``perm_write`` permission flag is
-not given, it is assumed to be ``false``.
+This will create a default policy.  Permission flags that are not given are
+assumed to be ``false``.
 
 As an example, let's create a policy that only allows manipulating all A
 records for a specific domain::
@@ -505,8 +537,14 @@ records for a specific domain::
         --header "Content-Type: application/json" --data \
         '{"domain": "example.dedyn.io", "subname": null, "type": "A", "perm_write": true}'
 
+To only allow changing A records that already exist, but neither adding nor
+deleting A RRsets, use ``"perm_update": true`` instead of
+``"perm_write": true``.
+
 **Tip:** To authorize dual-stack dynDNS updates, create two policies (for
-access to the A and AAAA RRsets, respectively).
+access to the A and AAAA RRsets, respectively).  Note that dynDNS updates
+delete the RRset of an address family for which no address is given (unless it
+is :ref:`preserved <update-api>`), which requires ``perm_delete``.
 
 You can retrieve (``GET``), update (``PATCH``, ``PUT``), and remove
 (``DELETE``) policies by appending their ``id`` to the endpoint::
@@ -545,7 +583,7 @@ share any secrets with Bob. (Bob can use his own secret token.)
 Override tokens can access any domains in the target account, unless the token
 has at least one policy configured.
 In this case, visibility is restricted to domains for which a policy exists.
-(This implies read permissions for domains listed with ``perm_write: false``.)
+(This implies read permissions for domains whose policies grant no permissions.)
 
 This feature is particularly useful when combined with the
 ``perm_create_domain`` and ``perm_delete_domain`` permissions, as well as the
