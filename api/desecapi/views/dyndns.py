@@ -378,7 +378,9 @@ class DynDNS12UpdateView(generics.GenericAPIView):
             ):
                 raise ConcurrencyException from e
             raise e
-        with PDNSChangeTracker():
+        with PDNSChangeTracker() as tracker:
             serializer.save()
 
-        return Response("good", content_type="text/plain")
+        return Response(
+            "good" if tracker.has_changes else "nochg", content_type="text/plain"
+        )

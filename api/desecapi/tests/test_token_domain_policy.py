@@ -476,7 +476,7 @@ class TokenDomainPolicyTestCase(DomainOwnerTestCase):
         def assert_allowed(**kwargs):
             response = _perform_request(**kwargs)
             self.assertStatus(response, status.HTTP_200_OK)
-            self.assertEqual(response.data, "good")
+            self.assertIn(response.data, ("good", "nochg"))
 
         def assert_forbidden(**kwargs):
             response = _perform_request(**kwargs)
