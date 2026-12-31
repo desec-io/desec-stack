@@ -199,7 +199,20 @@ header to the token's secret value, prefixed with ``Token``::
 2-Factor Authentication
 ```````````````````````
 
-2-Factor Authentication can be set up through the web interface.
+2-Factor Authentication can be set up through the web interface:
+
+1. Create a TOTP token. If 2FA is not enabled yet, you will receive an email
+   with a confirmation link.
+2. Scan the QR code with an authenticator app. The code is displayed only once.
+3. Enter the code shown by the app to activate the token.
+
+A TOTP token has no effect until it has been activated. If you left the page
+before the last step and no longer have the QR code, delete the token and
+create a new one.
+
+2FA is enforced as soon as your account has at least one activated token. A
+token is activated if its ``last_used`` field, as returned by a ``GET`` request
+to ``/auth/totp/``, is not ``null``.
 
 As for the impact of 2FA on the usage of tokens, it is helpful to distinguish
 between two types of tokens:
