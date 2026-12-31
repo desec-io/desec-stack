@@ -39,6 +39,22 @@ export default {
             datatype: GenericText.name,
             searchable: true,
           },
+          status: {
+            name: 'item.status',
+            text: 'Status',
+            align: 'left',
+            sortable: false,
+            value: 'status',
+            readonly: true,
+            datatype: GenericText.name,
+            fieldProps: factor => ({
+              // last_used gets set when the factor is activated with its first code
+              value_override: factor.last_used
+                  ? 'Active'
+                  : 'Inactive: does not protect your account. If you no longer have the QR code, delete this token and create a new one.',
+            }),
+            searchable: false,
+          },
           created: {
             name: 'item.created',
             text: 'Created',
