@@ -1,6 +1,6 @@
 from rest_framework import status
 
-from desecapi.models import Token
+from desecapi.models import Token, User
 from desecapi.tests.base import DomainOwnerTestCase
 
 
@@ -61,6 +61,7 @@ class TokenPermittedTestCase(DomainOwnerTestCase):
                 "mfa",
                 "max_age",
                 "max_unused_period",
+                "throttle_daily_rate",
                 "name",
                 "perm_create_domain",
                 "perm_delete_domain",
@@ -135,6 +136,51 @@ class TokenPermittedTestCase(DomainOwnerTestCase):
         response = self.client.patch(url, data={"perm_manage_tokens": True})
         self.assertStatus(response, status.HTTP_403_FORBIDDEN)
 
+    def test_update_my_token_throttle_daily_rate(self):
+        url = self.reverse("v1:token-detail", pk=self.token.id)
+
+        # valid values (account-wide default limit: 2000 requests per day)
+        for value in [None, 1, 500, 2000]:
+            response = self.client.patch(url, data={"throttle_daily_rate": value})
+            self.assertStatus(response, status.HTTP_200_OK)
+            self.assertEqual(response.data["throttle_daily_rate"], value)
+
+        # invalid values do not alter the token
+        reference = Token.objects.get(pk=self.token.id).throttle_daily_rate
+        for value in [0, -1, 2001]:
+            response = self.client.patch(url, data={"throttle_daily_rate": value})
+            self.assertStatus(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            Token.objects.get(pk=self.token.id).throttle_daily_rate, reference
+        )
+
+    def test_update_my_token_throttle_daily_rate_user_specific_limit(self):
+        # If the account has an individually configured (lower) account-wide
+        # rate, the per-token rate must not exceed that limit, either.
+        User.objects.filter(pk=self.owner.pk).update(throttle_daily_rate=100)
+        url = self.reverse("v1:token-detail", pk=self.token.id)
+
+        response = self.client.patch(url, data={"throttle_daily_rate": 150})
+        self.assertStatus(response, status.HTTP_400_BAD_REQUEST)
+
+        response = self.client.patch(url, data={"throttle_daily_rate": 100})
+        self.assertStatus(response, status.HTTP_200_OK)
+        self.assertEqual(response.data["throttle_daily_rate"], 100)
+
+    def test_create_token_throttle_daily_rate(self):
+        url = self.reverse("v1:token-list")
+
+        # valid values (account-wide default limit: 2000 requests per day)
+        for value in [None, 1, 500, 2000]:
+            response = self.client.post(url, data={"throttle_daily_rate": value})
+            self.assertStatus(response, status.HTTP_201_CREATED)
+            self.assertEqual(response.data["throttle_daily_rate"], value)
+
+        # invalid values
+        for value in [0, -1, 2001]:
+            response = self.client.post(url, data={"throttle_daily_rate": value})
+            self.assertStatus(response, status.HTTP_400_BAD_REQUEST)
+
     def test_create_token(self):
         n = len(Token.objects.filter(user=self.owner).all())
 
@@ -160,6 +206,7 @@ class TokenPermittedTestCase(DomainOwnerTestCase):
                     "mfa",
                     "max_age",
                     "max_unused_period",
+                    "throttle_daily_rate",
                     "name",
                     "perm_create_domain",
                     "perm_delete_domain",

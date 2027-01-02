@@ -1,0 +1,1 @@
+[deSEC] {{ percent }}% of your daily API request quota used

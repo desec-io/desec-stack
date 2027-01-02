@@ -74,6 +74,18 @@ CACHES = {
     }
 }
 
+# Daily request budgets. The account-wide budget (UserRateThrottle, scope
+# "user") is a hard limit on the requests of an authenticated user (or an
+# unauthenticated IP address). The per-token budget (TokenRateThrottle, scope
+# "token") contains a malfunctioning client at token level, before it can
+# exhaust the account-wide budget. It is the default for
+# Token.throttle_daily_rate and can be configured per token by the account
+# owner; the serializer makes sure it never exceeds the account-wide budget
+# on writes, and the throttle caps any remaining out-of-limit values at
+# request time.
+THROTTLE_DAILY_RATE_ACCOUNT_DEFAULT = 2000
+THROTTLE_DAILY_RATE_TOKEN_DEFAULT = 500
+
 # This is necessary because the default is America/Chicago
 TIME_ZONE = "UTC"
 
@@ -90,6 +102,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [
         "desecapi.throttling.ScopedRatesThrottle",
         "desecapi.throttling.AccountScopedRatesThrottle",
+        "desecapi.throttling.TokenRateThrottle",
         "desecapi.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {  # When changing rate limits, make sure to keep docs/rate-limits.rst consistent
@@ -130,7 +143,9 @@ REST_FRAMEWORK = {
             "100/d",
         ],  # delegation re-checks across an account; bounds its share of the ad-hoc check queue
         # UserRateThrottle
-        "user": "2000/d",  # hard limit on requests by a) an authenticated user, b) an unauthenticated IP address
+        "user": f"{THROTTLE_DAILY_RATE_ACCOUNT_DEFAULT:d}/d",  # hard limit on requests by a) an authenticated user, b) an unauthenticated IP address
+        # TokenRateThrottle
+        "token": f"{THROTTLE_DAILY_RATE_TOKEN_DEFAULT:d}/d",  # containment limit on requests through a single API token; applies on top of the account-wide limit
     },
     "NUM_PROXIES": 0,  # Do not use X-Forwarded-For header when determining IP for throttling
 }

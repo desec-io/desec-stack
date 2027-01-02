@@ -1,4 +1,5 @@
 import django.core.exceptions
+from django.conf import settings
 from netfields.rest_framework import CidrAddressField
 from rest_framework import serializers
 
@@ -40,6 +41,7 @@ class TokenSerializer(serializers.ModelSerializer):
             "mfa",
             "max_age",
             "max_unused_period",
+            "throttle_daily_rate",
             "name",
             "perm_create_domain",
             "perm_delete_domain",
@@ -74,6 +76,21 @@ class TokenSerializer(serializers.ModelSerializer):
     def validate_user_override(self, value):
         if self.instance and value != self.instance.user_override:
             raise serializers.ValidationError("Cannot alter this field once set.")
+        return value
+
+    def validate_throttle_daily_rate(self, value):
+        if value is None:
+            return value  # default applies
+        account_rate = (
+            self.context["request"].user.throttle_daily_rate
+            or settings.THROTTLE_DAILY_RATE_ACCOUNT_DEFAULT
+        )
+        if value < 1:
+            raise serializers.ValidationError("Must be at least 1 request per day.")
+        if value > account_rate:
+            raise serializers.ValidationError(
+                f"Must not exceed the account-wide daily request limit of {account_rate}."
+            )
         return value
 
     def save(self, **kwargs):
